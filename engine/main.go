@@ -2060,6 +2060,13 @@ func (e *Engine) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]interface{}{"status": "released"})
 		return
 	}
+	if atomic.LoadInt32(&res.State) == resHeld && time.Now().After(res.ExpiresAt) {
+		// The TTL has lapsed even if the expiry sweep has not reaped this hold
+		// yet: a confirm arriving after hold_expires_at must lose to expiry,
+		// not ride out the sweep window.
+		writeJSON(w, http.StatusConflict, map[string]interface{}{"status": "expired"})
+		return
+	}
 	if !res.transition(resHeld, resConfirmed) { // expiry or release won the race
 		e.writeReservationState(w, res)
 		return
