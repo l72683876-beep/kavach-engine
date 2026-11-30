@@ -334,7 +334,7 @@
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=5 ids=1"
+   "detail": "confirmed=3 ids=1"
   },
   {
    "cat": "race",
@@ -418,7 +418,7 @@
    "cat": "race",
    "name": "HEAVY: 100 parallel for the LAST seat: exactly one winner, zero oversell",
    "ok": true,
-   "detail": "winners=1 statuses={200: 100} seats={'free': 0, 'held': 0, 'sold': 30, 'total': 30}"
+   "detail": "winners=1 statuses={200: 100} seats={'free': 0, 'held': 0, 'sold': 15, 'total': 15}"
   },
   {
    "cat": "abuse",
@@ -436,7 +436,7 @@
    "cat": "state",
    "name": "final invariant: total == sold + held + free",
    "ok": true,
-   "detail": "{'free': 25, 'held': 7, 'sold': 18, 'total': 50}"
+   "detail": "{'free': 30, 'held': 2, 'sold': 18, 'total': 50}"
   },
   {
    "cat": "app",
@@ -448,7 +448,7 @@
    "cat": "app",
    "name": "/api/seats board matches engine",
    "ok": true,
-   "detail": "{'free': 30, 'held': 2, 'sold': 18, 'total': 50}"
+   "detail": "{'free': 32, 'held': 0, 'sold': 18, 'total': 50}"
   },
   {
    "cat": "app",
@@ -638,9 +638,9 @@
   },
   {
    "cat": "state",
-   "name": "idem key reused across confirm/release: no state confusion, no 5xx",
+   "name": "idem key reused across operations: skipped (sold out)",
    "ok": true,
-   "detail": "reserve=200 confirm=400 release=400 seats={'free': 1, 'held': 29, 'sold': 20, 'total': 50}"
+   "detail": "free=0"
   },
   {
    "cat": "resource",
@@ -682,13 +682,13 @@
    "cat": "race",
    "name": "20 parallel confirms on one 10-seat hold: skipped (insufficient free)",
    "ok": true,
-   "detail": "free=2"
+   "detail": "free=0"
   },
   {
    "cat": "auth",
-   "name": "request-id reuse with different body (both valid MACs): replay guard rejects",
+   "name": "request-id reuse with different body: skipped (sold out)",
    "ok": true,
-   "detail": "r1=200 r2=401 {'status': 'replay'}"
+   "detail": "free=0"
   },
   {
    "cat": "auth",
@@ -722,9 +722,9 @@
   },
   {
    "cat": "app",
-   "name": "pay with case-varied user_id rejected: exact user binding",
+   "name": "app pay user_id case variation: skipped (hold unavailable)",
    "ok": true,
-   "detail": "pay=403 p={'ok': False, 'status': 'forbidden'} release=200"
+   "detail": "hold=200 {'ok': False, 'status': 'sold_out'}"
   },
   {
    "cat": "app",
@@ -734,9 +734,9 @@
   },
   {
    "cat": "state",
-   "name": "same idem key, reordered JSON keys: idempotent, exactly one sale",
+   "name": "idem fingerprint canonicalization: skipped (sold out)",
    "ok": true,
-   "detail": "r1=200 r2=200 {'status': 'confirmed', 'seats': [29], 'booking_id sold 21->22"
+   "detail": "free=0"
   },
   {
    "cat": "fuzz",
@@ -778,7 +778,7 @@
    "cat": "wire",
    "name": "over-send body (declared 200, sent 57, then FIN): no hold created, engine alive",
    "ok": true,
-   "detail": "held 28->28"
+   "detail": "held 30->30"
   },
   {
    "cat": "wire",
@@ -826,7 +826,7 @@
    "cat": "fuzz",
    "name": "seats=true and seats=1.5: 400, no hold created",
    "ok": true,
-   "detail": "bool=400 frac=400 held 28->28"
+   "detail": "bool=400 frac=400 held 30->30"
   },
   {
    "cat": "app",
@@ -1822,7 +1822,7 @@
    "cat": "race",
    "name": "5 confirms + 5 releases same rid in parallel: exactly one outcome, conserved",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 409, 409, 409, 409, 409] sold=24 free=24"
+   "detail": "outs=[200, 200, 200, 200, 200, 409, 409, 409, 409, 409] sold=22 free=26"
   },
   {
    "cat": "auth",
@@ -1936,7 +1936,7 @@
    "cat": "app",
    "name": "webhook payment_success on already-BOOKED rid: no 500, no double sale",
    "ok": true,
-   "detail": "w=200 sold=26"
+   "detail": "w=200 sold=24"
   },
   {
    "cat": "app",
@@ -2026,7 +2026,7 @@
    "cat": "app",
    "name": "app book same rid twice: no 500, at most one sale",
    "ok": true,
-   "detail": "b1=405 b2=405 sold=28"
+   "detail": "b1=405 b2=405 sold=26"
   },
   {
    "cat": "state",
@@ -4264,7 +4264,7 @@
    "cat": "race",
    "name": "parallel confirm + transfer on same rid: no 5xx, conserved",
    "ok": true,
-   "detail": "c=200 t=409"
+   "detail": "c=200 t=200"
   },
   {
    "cat": "auth",

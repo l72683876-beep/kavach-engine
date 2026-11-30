@@ -198,6 +198,23 @@ func (inv *Inventory) freeHeld(seats []int) {
 	atomic.AddInt64(&inv.held, -n)
 }
 
+// markSoldIfHeld flips only the seats still marked held to sold; seats
+// already sold are skipped, so a replay reconciliation can never inflate
+// the sold counter.
+func (inv *Inventory) markSoldIfHeld(seats []int) {
+	n := int64(0)
+	for _, s := range seats {
+		if s-inv.offset < 0 || s-inv.offset >= len(inv.seats) {
+			continue // replaying a log from a bigger inventory: nothing to mark
+		}
+		if atomic.CompareAndSwapInt32(&inv.seats[s-inv.offset], seatHeld, seatSold) {
+			n++
+		}
+	}
+	atomic.AddInt64(&inv.sold, n)
+	atomic.AddInt64(&inv.held, -n)
+}
+
 func (inv *Inventory) stats() (total, sold, held int) {
 	return len(inv.seats), int(atomic.LoadInt64(&inv.sold)), int(atomic.LoadInt64(&inv.held))
 }
@@ -697,6 +714,15 @@ func (s *ReservationStore) byIdem(tenant, key string) (*Reservation, bool) {
 	return r, ok
 }
 
+// forEach hands every reservation to fn under the store lock.
+func (s *ReservationStore) forEach(fn func(*Reservation)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.m {
+		fn(r)
+	}
+}
+
 // put registers a reservation and its idempotency alias. Returns false when
 // the idempotency key was already claimed (the caller then re-reads byIdem).
 func (s *ReservationStore) put(r *Reservation, idemKey string) bool {
@@ -1088,6 +1114,40 @@ func (g *GroupCommit) doRotate(suffix string) error {
 // crash is exactly the state before it. Returns (bookings, reservations,
 // waitlist entries) restored. Logs written before v1.9 carry no expiry;
 // those holds get a fresh TTL on recovery.
+// reconcileRecoveredInventory enforces the live-operation invariant on the
+// state replay just built: a confirmed reservation's seats must be marked
+// sold. When a holds log replays a "confirmed" event whose matching booking
+// line is missing (split, truncated, or mismatched logs), the seats would
+// otherwise stay marked held forever: the expiry sweep only reaps HELD
+// reservations, so the leak is permanent.
+func reconcileRecoveredInventory(inv *Inventory, skus map[string]*Inventory, res *ReservationStore) {
+	skuFor := func(name string) *Inventory {
+		if name == "" || name == "default" {
+			return inv
+		}
+		return skus[name]
+	}
+	n := 0
+	res.forEach(func(r *Reservation) {
+		if atomic.LoadInt32(&r.State) != resConfirmed {
+			return
+		}
+		if len(r.Items) > 0 {
+			for _, a := range r.Items {
+				if si := skuFor(a.SKU); si != nil {
+					si.markSoldIfHeld(a.Seats)
+				}
+			}
+		} else {
+			inv.markSoldIfHeld(r.Seats)
+		}
+		n++
+	})
+	if n > 0 {
+		log.Printf("kavach recovery: reconciled %d confirmed reservation(s) to sold seats", n)
+	}
+}
+
 func replayLogs(bookPath, holdPath string, inv *Inventory, res *ReservationStore,
 	wl *Waitlist, idem *IdemStore, holdTTL time.Duration,
 	bid, rid, waitlistSeq *uint64) (int, int, int) {
@@ -2815,6 +2875,7 @@ func main() {
 		}
 		snapSeq, bRec, rRec, wRec, rLines := recoverState(snapDir, bookPath, holdPath,
 			e.inv, e.res, wlForRecovery, e.idem, e.holdTTL, &e.bid, &e.rid, &waitlistSeq, e.skus)
+		reconcileRecoveredInventory(e.inv, e.skus, e.res)
 		atomic.StoreInt64(&e.recoveryLines, int64(rLines))
 		// snapshot numbering continues from disk: a fresh run must never
 		// overwrite a snapshot file that an older recovery path may still need
