@@ -64,7 +64,7 @@ func TestTransferConfirmedBooking(t *testing.T) {
 		t.Fatalf("owner: %v (%s)", resp["user_id"], w.Body.String())
 	}
 	// idempotent: same to_user again
-	w = postTransfer(t, e, `{"reservation_id":"`+rid+`","to_user":"priya"}`)
+	w = postTransfer(t, e, `{"reservation_id":"`+rid+`","user_id":"priya","to_user":"priya"}`)
 	if w.Code != 200 {
 		t.Fatalf("idempotent transfer: %d %s", w.Code, w.Body.String())
 	}
@@ -79,7 +79,7 @@ func TestTransferConfirmedBooking(t *testing.T) {
 	}
 	// a held booking cannot move
 	rid2 := reserveOnce(t, e, `{"user_id":"u2","idempotency_key":"k2","seats":1}`)
-	w = postTransfer(t, e, `{"reservation_id":"`+rid2+`","to_user":"priya"}`)
+	w = postTransfer(t, e, `{"reservation_id":"`+rid2+`","user_id":"u2","to_user":"priya"}`)
 	if w.Code != 409 {
 		t.Fatalf("held transfer: %d %s", w.Code, w.Body.String())
 	}
@@ -114,7 +114,7 @@ func TestResaleLock(t *testing.T) {
 	if w := postConfirm(t, e, rid2, "u2"); w.Code != 200 {
 		t.Fatalf("confirm2: %d %s", w.Code, w.Body.String())
 	}
-	if w := postTransfer(t, e, `{"reservation_id":"`+rid2+`","to_user":"priya"}`); w.Code != 200 {
+	if w := postTransfer(t, e, `{"reservation_id":"`+rid2+`","user_id":"u2","to_user":"priya"}`); w.Code != 200 {
 		t.Fatalf("unlocked transfer: %d %s", w.Code, w.Body.String())
 	}
 }
@@ -130,7 +130,7 @@ func TestTransferWALReplay(t *testing.T) {
 	if w := postConfirm(t, e, rid2, "u2"); w.Code != 200 {
 		t.Fatalf("confirm2: %d %s", w.Code, w.Body.String())
 	}
-	if w := postTransfer(t, e, `{"reservation_id":"`+rid2+`","to_user":"priya"}`); w.Code != 200 {
+	if w := postTransfer(t, e, `{"reservation_id":"`+rid2+`","user_id":"u2","to_user":"priya"}`); w.Code != 200 {
 		t.Fatalf("transfer: %d %s", w.Code, w.Body.String())
 	}
 	time.Sleep(50 * time.Millisecond) // let the group committer flush

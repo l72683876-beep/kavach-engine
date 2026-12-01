@@ -2158,7 +2158,8 @@ func (e *Engine) appendTransfer(event string, r *Reservation, from, to string) {
 
 // handleTransfer: v2.4 resale — hand a CONFIRMED booking to another user.
 // The engine's own guarantee is ownership, not identity: the caller is the
-// tenant's key holder, and an optional user_id must match the current owner.
+// tenant's key holder, and user_id is required (empty 400, run-142) and must
+// match the current owner (403 otherwise).
 // resale_lock (set at reserve time) refuses every transfer; otherwise a
 // booking can move again (a resale), each move a WAL event replayed in order.
 // Transferring to the booking's current owner is idempotent success.

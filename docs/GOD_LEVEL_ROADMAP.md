@@ -60,7 +60,7 @@ cluster-wide waitlist.
   Responses carry per-seat `seat_attrs`; a SKU without a layout rejects
   attribute requests.
 - [x] Transfers and resale-lock on confirmed bookings.
-  `POST /transfer {"reservation_id":"...","to_user":"..."}` hands a
+  `POST /transfer {"reservation_id":"...","user_id":"...","to_user":"..."}` hands a
   CONFIRMED booking to another user (persist-before-ack WAL event,
   replayed in order, so ownership survives restarts); an optional
   `user_id` must match the current owner, `resale_lock: true` at reserve
