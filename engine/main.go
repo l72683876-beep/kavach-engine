@@ -2105,7 +2105,11 @@ func (e *Engine) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, Result{Status: "not_found"})
 		return
 	}
-	if req.User != "" && req.User != res.User {
+	if req.User == "" { // an empty user_id must not bypass the ownership check
+		writeJSON(w, http.StatusBadRequest, Result{Status: "bad_request"})
+		return
+	}
+	if req.User != res.User {
 		writeJSON(w, http.StatusForbidden, Result{Status: "forbidden"})
 		return
 	}
@@ -2191,7 +2195,11 @@ func (e *Engine) handleTransfer(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, Result{Status: "not_found"})
 		return
 	}
-	if req.User != "" && req.User != res.User {
+	if req.User == "" { // an empty user_id must not bypass the ownership check
+		writeJSON(w, http.StatusBadRequest, Result{Status: "bad_request"})
+		return
+	}
+	if req.User != res.User {
 		writeJSON(w, http.StatusForbidden, Result{Status: "forbidden"})
 		return
 	}
