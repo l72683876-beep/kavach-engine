@@ -3036,29 +3036,32 @@ func runMain(args []string) error {
 		e.replFrom = *replFromSpec
 		go e.runFollower()
 	}
+	// a fresh mux per boot: the test battery boots runMain many times in one
+	// process; a shared default mux would panic on the second registration
+	mux := http.NewServeMux()
 	if *replKeySpec != "" && *replSecretSpec != "" {
 		e.replKey = *replKeySpec
 		e.replSecret = []byte(*replSecretSpec)
-		http.HandleFunc("/internal/replicate", e.handleReplicate)
-		http.HandleFunc("/internal/promote", e.handlePromote)
+		mux.HandleFunc("/internal/replicate", e.handleReplicate)
+		mux.HandleFunc("/internal/promote", e.handlePromote)
 	}
 	sr := NewShardRouter(shardsList)
-	http.HandleFunc("/book", sr.route((*Engine).handleBook, true))
-	http.HandleFunc("/reserve", sr.route((*Engine).handleReserve, true))
-	http.HandleFunc("/confirm", sr.scan((*Engine).handleConfirm, true))
-	http.HandleFunc("/release", sr.scan((*Engine).handleRelease, true))
-	http.HandleFunc("/transfer", sr.scan((*Engine).handleTransfer, true))
-	http.HandleFunc("/reservation", sr.scan((*Engine).handleReservation, false))
-	http.HandleFunc("/waitlist", sr.handleWaitlist)
-	http.HandleFunc("/waitlist/cancel", sr.scan((*Engine).handleWaitlistCancel, true))
-	http.HandleFunc("/internal/waitlist-serve", sr.shards[0].handleWaitlistServe)
-	http.HandleFunc("/status", sr.shards[0].handleStatus) // the idem store is shared
-	http.HandleFunc("/seats", sr.route((*Engine).handleSeats, false))
-	http.HandleFunc("/seats/state", sr.route((*Engine).handleSeatsState, false))
-	http.HandleFunc("/metrics", sr.handleMetrics)
-	http.HandleFunc("/metrics/prometheus", sr.handleMetricsProm)
+	mux.HandleFunc("/book", sr.route((*Engine).handleBook, true))
+	mux.HandleFunc("/reserve", sr.route((*Engine).handleReserve, true))
+	mux.HandleFunc("/confirm", sr.scan((*Engine).handleConfirm, true))
+	mux.HandleFunc("/release", sr.scan((*Engine).handleRelease, true))
+	mux.HandleFunc("/transfer", sr.scan((*Engine).handleTransfer, true))
+	mux.HandleFunc("/reservation", sr.scan((*Engine).handleReservation, false))
+	mux.HandleFunc("/waitlist", sr.handleWaitlist)
+	mux.HandleFunc("/waitlist/cancel", sr.scan((*Engine).handleWaitlistCancel, true))
+	mux.HandleFunc("/internal/waitlist-serve", sr.shards[0].handleWaitlistServe)
+	mux.HandleFunc("/status", sr.shards[0].handleStatus) // the idem store is shared
+	mux.HandleFunc("/seats", sr.route((*Engine).handleSeats, false))
+	mux.HandleFunc("/seats/state", sr.route((*Engine).handleSeatsState, false))
+	mux.HandleFunc("/metrics", sr.handleMetrics)
+	mux.HandleFunc("/metrics/prometheus", sr.handleMetricsProm)
 	if mon != nil {
-		http.HandleFunc("/monitor", mon.handleStatus) // observation counters; no identities, no request data
+		mux.HandleFunc("/monitor", mon.handleStatus) // observation counters; no identities, no request data
 	}
 	mode := "local (auth off)"
 	if e.auth.enabled {
@@ -3074,7 +3077,7 @@ func runMain(args []string) error {
 		defer shutdownTracing(context.Background())
 		log.Printf("kavach: otel tracing on, endpoint %s, sample ratio %.2f", *otelEndpoint, *otelRatio)
 	}
-	srv := &http.Server{Addr: *addr, Handler: mon.middleware(e.tracingMiddleware(methodGuard(http.DefaultServeMux)))}
+	srv := &http.Server{Addr: *addr, Handler: mon.middleware(e.tracingMiddleware(methodGuard(mux)))}
 	go func() { // graceful shutdown on SIGINT/SIGTERM: drain, then the logs stay the truth
 		sigs := make(chan os.Signal, 1)
 		signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
