@@ -1,0 +1,17 @@
+# Coverage is measured by kavach's own test suites. The two helper programs
+# (engine/pgq: the Postgres write-behind shipper, redisstub: a minimal Redis
+# stub for demos) are standalone CLI mains with no library surface, so they
+# are excluded rather than padded with fake tests.
+ignore:
+  - "engine/pgq/"
+  - "redisstub/"
+coverage:
+  status:
+    project:
+      default:
+        target: 80%
+    patch:
+      default:
+        target: 80%
+comment:
+  layout: "reach, diff, flags, files"

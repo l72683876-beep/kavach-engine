@@ -38,6 +38,8 @@ import (
 	"math/rand"
 	"net"
 	"net/http"
+	"os/signal"
+	"syscall"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
@@ -590,7 +592,7 @@ type Reservation struct {
 	Seats       []int
 	Items       []ItemAlloc // multi-SKU allocation (v2.4); nil = single default-SKU hold
 	ResaleLock  bool        // v2.4: transfers are refused once set
-	State       int32 // atomic; CAS gives single-winner transitions
+	State       int32       // atomic; CAS gives single-winner transitions
 	Fingerprint string
 	CreatedAt   time.Time
 	ExpiresAt   time.Time
@@ -2543,59 +2545,70 @@ func (e *Engine) metricsMap() map[string]interface{} {
 }
 
 func main() {
-	seats := flag.Int("seats", 5000, "seats in inventory")
-	skusSpec := flag.String("skus", "", `v2.4 named SKU inventories, e.g. -skus "vip=100,standard=250"; the -seats inventory stays the default SKU`)
-	layoutSpec := flag.String("layout", "", `v2.4 attribute layouts per SKU, e.g. -layout "vip=/etc/vip.json,default=/etc/floor.json"; JSON: {"ranges":[{"from":0,"to":49,"attrs":{"tier":"A","row":"12"}}]}, first matching range wins`)
-	addr := flag.String("addr", ":8080", "listen address")
-	workers := flag.Int("workers", 16, "worker count")
-	shards := flag.Int("shards", 1, "multi-shard: number of independent event shards in this process, routed by event_id hash (1 = single pool)")
-	logPath := flag.String("log", "bookings.jsonl", "confirmed-booking event log path")
-	holdsLog := flag.String("holds-log", "holds.jsonl", "reservation lifecycle event log path")
-	holdTTL := flag.Int("hold-ttl", 300, "reservation hold time-to-live in seconds")
-	waitCap := flag.Int("waitlist-cap", 100000, "maximum waitlist entries")
-	webhookURL := flag.String("webhook-url", "", "POST waitlist_fulfilled events to this URL")
-	peersSpec := flag.String("peers", "", "cluster: comma-separated addr:port of EVERY node including this one (seat-range sharding; empty = single node)")
-	pgDSN := flag.String("pg-dsn", "", "Postgres write-behind: DSN to ship committed events to, e.g. postgres://user@host:5432/db?sslmode=disable (needs: go build -tags postgres)")
-	nodeID := flag.String("node-id", "n1", "identity of this node in the Postgres write-behind sink")
-	replKeySpec := flag.String("replicate-key", "", "replication channel api key (leader serves, follower signs)")
-	replSecretSpec := flag.String("replicate-secret", "", "replication channel HMAC secret; empty disables /internal/replicate")
-	replFromSpec := flag.String("replicate-from", "", "follower: leader base URL to tail WAL segments from (e.g. http://127.0.0.1:8080)")
-	chaosStallMs := flag.Int("chaos-stall-ms", 0, "chaos: inject random worker stalls up to this many ms (0 = off)")
-	chaosProb := flag.Float64("chaos-prob", 0, "chaos: probability a request hits a stall")
-	chaosPanic := flag.Float64("chaos-panic", 0, "chaos: probability a worker panics (contained; the engine survives)")
-	monitorWebhook := flag.String("monitor-webhook", "", "monitoring: POST JSON alerts for suspicious traffic to this URL (empty = log-only alerts)")
-	monitorLog := flag.String("monitor-log", "alerts.jsonl", "monitoring: append alerts as JSON lines here (empty = no alert file)")
-	monitorLogMaxMB := flag.Int("monitor-log-max-mb", 5, "monitoring: rotate the alert log at this size (one previous generation kept)")
-	monitorWindow := flag.Int("monitor-window", 60, "monitoring: evaluation window in seconds")
-	monitorMaxIdent := flag.Int("monitor-max-identities", 10000, "monitoring: maximum identities tracked per window (bounded memory)")
-	monitorAuthBurst := flag.Int("monitor-auth-burst", 20, "monitoring: alert after this many failed auths from one identity in a window (0 = off)")
-	monitorReplayBurst := flag.Int("monitor-replay-burst", 5, "monitoring: alert after this many replays from one identity in a window (0 = off)")
-	monitorLimitedBurst := flag.Int("monitor-limited-burst", 30, "monitoring: alert after this many rate-limited (429) responses to one identity in a window (0 = off)")
-	monitorFlood := flag.Int("monitor-flood", 300, "monitoring: alert after this many requests from one identity in a window (0 = off)")
-	monitorErrSpike := flag.Int("monitor-error-spike", 10, "monitoring: alert after this many 5xx responses engine-wide in a window (0 = off)")
-	monitorCooldown := flag.Int("monitor-cooldown-seconds", 30, "monitoring: minimum seconds between two alerts of the same type for one identity")
-	monitorOff := flag.Bool("monitor-off", false, "monitoring: turn the engine-wide monitor off (default on, observation only)")
-	otelEndpoint := flag.String("otel-endpoint", "", "OpenTelemetry: OTLP/HTTP endpoint to export request spans to, e.g. http://localhost:4318 (empty = tracing off)")
-	otelRatio := flag.Float64("otel-ratio", 1, "OpenTelemetry: trace sample ratio 0..1 (1 = trace every request)")
-	apiKeys := flag.String("api-keys", "", "API keys as key:tenant,key:tenant (empty = local mode, auth off)")
-	secret := flag.String("hmac-secret", "", "HMAC secret; when set, requests must be signed (X-Kavach-Timestamp, X-Kavach-Request-Id, X-Kavach-Signature over timestamp\\nrequest-id\\nmethod\\nuri\\napi-key\\nbody; the api key is part of the MAC in both modes)")
-	tenantSecrets := flag.String("hmac-secrets", "", "per-tenant HMAC secrets as tenant:secret,...; verifies each request against ITS tenant's secret (overrides -hmac-secret; tenants without an entry are rejected)")
-	userRate := flag.Float64("user-rate", 2, "per-user requests/second (0 disables)")
-	userBurst := flag.Float64("user-burst", 5, "per-user burst")
-	snapshotEvery := flag.Int("snapshot-every", 0, "WAL snapshots: take a snapshot every N committed log events, then rotate the logs (0 = off)")
-	snapshotInterval := flag.Int("snapshot-interval", 0, "WAL snapshots: also snapshot after this many seconds with new events (0 = off; -snapshot-every alone also works)")
-	ipRate := flag.Float64("ip-rate", 20, "per-IP requests/second (0 disables)")
-	ipBurst := flag.Float64("ip-burst", 40, "per-IP burst")
-	globalRate := flag.Float64("global-rate", 0, "cluster-wide global requests/second across ALL nodes, one shared budget (0 = off; needs -redis)")
-	globalBurst := flag.Float64("global-burst", 0, "cluster-wide global burst")
-	redisAddr := flag.String("redis", "", "Redis address (redis://host:6379) for shared token buckets (ONE rate budget across every node) and the shared FIFO waitlist (ONE line across every node) (needs: go build -tags redis; empty = per-node in-memory, zero-dependency)")
-	cfgPath := flag.String("config", "", "path to a Kavach config file (.kcl) to describe the sale; explicit CLI flags override it")
-	flag.Parse()
+	if err := runMain(os.Args[1:]); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain holds everything main used to do, on its own flag set: a test can
+// boot a whole engine (flags, config file, recovery, routes, HTTP) in process.
+func runMain(args []string) error {
+	fs := flag.NewFlagSet("kavach", flag.ContinueOnError)
+	seats := fs.Int("seats", 5000, "seats in inventory")
+	skusSpec := fs.String("skus", "", `v2.4 named SKU inventories, e.g. -skus "vip=100,standard=250"; the -seats inventory stays the default SKU`)
+	layoutSpec := fs.String("layout", "", `v2.4 attribute layouts per SKU, e.g. -layout "vip=/etc/vip.json,default=/etc/floor.json"; JSON: {"ranges":[{"from":0,"to":49,"attrs":{"tier":"A","row":"12"}}]}, first matching range wins`)
+	addr := fs.String("addr", ":8080", "listen address")
+	workers := fs.Int("workers", 16, "worker count")
+	shards := fs.Int("shards", 1, "multi-shard: number of independent event shards in this process, routed by event_id hash (1 = single pool)")
+	logPath := fs.String("log", "bookings.jsonl", "confirmed-booking event log path")
+	holdsLog := fs.String("holds-log", "holds.jsonl", "reservation lifecycle event log path")
+	holdTTL := fs.Int("hold-ttl", 300, "reservation hold time-to-live in seconds")
+	waitCap := fs.Int("waitlist-cap", 100000, "maximum waitlist entries")
+	webhookURL := fs.String("webhook-url", "", "POST waitlist_fulfilled events to this URL")
+	peersSpec := fs.String("peers", "", "cluster: comma-separated addr:port of EVERY node including this one (seat-range sharding; empty = single node)")
+	pgDSN := fs.String("pg-dsn", "", "Postgres write-behind: DSN to ship committed events to, e.g. postgres://user@host:5432/db?sslmode=disable (needs: go build -tags postgres)")
+	nodeID := fs.String("node-id", "n1", "identity of this node in the Postgres write-behind sink")
+	replKeySpec := fs.String("replicate-key", "", "replication channel api key (leader serves, follower signs)")
+	replSecretSpec := fs.String("replicate-secret", "", "replication channel HMAC secret; empty disables /internal/replicate")
+	replFromSpec := fs.String("replicate-from", "", "follower: leader base URL to tail WAL segments from (e.g. http://127.0.0.1:8080)")
+	chaosStallMs := fs.Int("chaos-stall-ms", 0, "chaos: inject random worker stalls up to this many ms (0 = off)")
+	chaosProb := fs.Float64("chaos-prob", 0, "chaos: probability a request hits a stall")
+	chaosPanic := fs.Float64("chaos-panic", 0, "chaos: probability a worker panics (contained; the engine survives)")
+	monitorWebhook := fs.String("monitor-webhook", "", "monitoring: POST JSON alerts for suspicious traffic to this URL (empty = log-only alerts)")
+	monitorLog := fs.String("monitor-log", "alerts.jsonl", "monitoring: append alerts as JSON lines here (empty = no alert file)")
+	monitorLogMaxMB := fs.Int("monitor-log-max-mb", 5, "monitoring: rotate the alert log at this size (one previous generation kept)")
+	monitorWindow := fs.Int("monitor-window", 60, "monitoring: evaluation window in seconds")
+	monitorMaxIdent := fs.Int("monitor-max-identities", 10000, "monitoring: maximum identities tracked per window (bounded memory)")
+	monitorAuthBurst := fs.Int("monitor-auth-burst", 20, "monitoring: alert after this many failed auths from one identity in a window (0 = off)")
+	monitorReplayBurst := fs.Int("monitor-replay-burst", 5, "monitoring: alert after this many replays from one identity in a window (0 = off)")
+	monitorLimitedBurst := fs.Int("monitor-limited-burst", 30, "monitoring: alert after this many rate-limited (429) responses to one identity in a window (0 = off)")
+	monitorFlood := fs.Int("monitor-flood", 300, "monitoring: alert after this many requests from one identity in a window (0 = off)")
+	monitorErrSpike := fs.Int("monitor-error-spike", 10, "monitoring: alert after this many 5xx responses engine-wide in a window (0 = off)")
+	monitorCooldown := fs.Int("monitor-cooldown-seconds", 30, "monitoring: minimum seconds between two alerts of the same type for one identity")
+	monitorOff := fs.Bool("monitor-off", false, "monitoring: turn the engine-wide monitor off (default on, observation only)")
+	otelEndpoint := fs.String("otel-endpoint", "", "OpenTelemetry: OTLP/HTTP endpoint to export request spans to, e.g. http://localhost:4318 (empty = tracing off)")
+	otelRatio := fs.Float64("otel-ratio", 1, "OpenTelemetry: trace sample ratio 0..1 (1 = trace every request)")
+	apiKeys := fs.String("api-keys", "", "API keys as key:tenant,key:tenant (empty = local mode, auth off)")
+	secret := fs.String("hmac-secret", "", "HMAC secret; when set, requests must be signed (X-Kavach-Timestamp, X-Kavach-Request-Id, X-Kavach-Signature over timestamp\\nrequest-id\\nmethod\\nuri\\napi-key\\nbody; the api key is part of the MAC in both modes)")
+	tenantSecrets := fs.String("hmac-secrets", "", "per-tenant HMAC secrets as tenant:secret,...; verifies each request against ITS tenant's secret (overrides -hmac-secret; tenants without an entry are rejected)")
+	userRate := fs.Float64("user-rate", 2, "per-user requests/second (0 disables)")
+	userBurst := fs.Float64("user-burst", 5, "per-user burst")
+	snapshotEvery := fs.Int("snapshot-every", 0, "WAL snapshots: take a snapshot every N committed log events, then rotate the logs (0 = off)")
+	snapshotInterval := fs.Int("snapshot-interval", 0, "WAL snapshots: also snapshot after this many seconds with new events (0 = off; -snapshot-every alone also works)")
+	ipRate := fs.Float64("ip-rate", 20, "per-IP requests/second (0 disables)")
+	ipBurst := fs.Float64("ip-burst", 40, "per-IP burst")
+	globalRate := fs.Float64("global-rate", 0, "cluster-wide global requests/second across ALL nodes, one shared budget (0 = off; needs -redis)")
+	globalBurst := fs.Float64("global-burst", 0, "cluster-wide global burst")
+	redisAddr := fs.String("redis", "", "Redis address (redis://host:6379) for shared token buckets (ONE rate budget across every node) and the shared FIFO waitlist (ONE line across every node) (needs: go build -tags redis; empty = per-node in-memory, zero-dependency)")
+	cfgPath := fs.String("config", "", "path to a Kavach config file (.kcl) to describe the sale; explicit CLI flags override it")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
 
 	if *cfgPath != "" {
 		cfg, err := kavachkcl.ParseFile(*cfgPath)
 		if err != nil {
-			log.Fatalf("config file %s:\n%s", *cfgPath, err)
+			return fmt.Errorf("config file %s:\n%s", *cfgPath, err)
 		}
 		cliSet := map[string]bool{}
 		flag.Visit(func(f *flag.Flag) { cliSet[f.Name] = true })
@@ -2605,7 +2618,7 @@ func main() {
 			}
 		}
 		apply("seats", func() { *seats = cfg.Seats })
-		apply("addr", func() { *addr = cfg.Addr })
+		apply("listen", func() { *addr = cfg.Addr })
 		apply("workers", func() { *workers = cfg.Workers })
 		apply("log", func() { *logPath = cfg.LogPath })
 		apply("holds-log", func() { *holdsLog = cfg.HoldsLogPath })
@@ -2652,7 +2665,7 @@ func main() {
 			}
 		}
 		if !found {
-			log.Fatalf("this node's addr %s is not in -peers", *addr)
+			return fmt.Errorf("this node's addr %s is not in -peers", *addr)
 		}
 	}
 	// Peer hosts are the only origins allowed to claim the forwarded
@@ -2679,17 +2692,17 @@ func main() {
 		for i := 0; i < selfIdx; i++ {
 			n, err := peerSliceSeats(peers[i])
 			if err != nil {
-				log.Fatalf("kavach: cannot compute slice offset: peer %s: %v", peers[i], err)
+				return fmt.Errorf("kavach: cannot compute slice offset: peer %s: %v", peers[i], err)
 			}
 			offset += n
 		}
 	}
 	if *shards > 1 {
 		if *shards > 64 {
-			log.Fatal("kavach: -shards is capped at 64 (each shard reserves a disjoint 10M id range)")
+			return fmt.Errorf("kavach: -shards is capped at 64 (each shard reserves a disjoint 10M id range)")
 		}
 		if *peersSpec != "" || *replFromSpec != "" || *replKeySpec != "" || *replSecretSpec != "" {
-			log.Fatal("kavach: multi-shard (-shards > 1) is single-node in this phase; it does not yet combine with -peers or -replicate-* (per-shard replication is the next milestone)")
+			return fmt.Errorf("kavach: multi-shard (-shards > 1) is single-node in this phase; it does not yet combine with -peers or -replicate-* (per-shard replication is the next milestone)")
 		}
 	}
 
@@ -2757,18 +2770,18 @@ func main() {
 			}
 			kv := strings.SplitN(part, "=", 2)
 			if len(kv) != 2 {
-				log.Fatalf("kavach: -skus wants name=count pairs, got %q", part)
+				return fmt.Errorf("kavach: -skus wants name=count pairs, got %q", part)
 			}
 			name := strings.ToLower(strings.TrimSpace(kv[0]))
 			if name == "" || name == "default" {
-				log.Fatalf("kavach: -skus name %q is reserved", kv[0])
+				return fmt.Errorf("kavach: -skus name %q is reserved", kv[0])
 			}
 			if !validSKUName(name) {
-				log.Fatalf("kavach: -skus name %q must be 1-32 chars of a-z 0-9 _ -", kv[0])
+				return fmt.Errorf("kavach: -skus name %q must be 1-32 chars of a-z 0-9 _ -", kv[0])
 			}
 			n, err := strconv.Atoi(strings.TrimSpace(kv[1]))
 			if err != nil || n < 1 {
-				log.Fatalf("kavach: -skus count for %s: %v", name, err)
+				return fmt.Errorf("kavach: -skus count for %s: %v", name, err)
 			}
 			skuSpecs[name] = n
 		}
@@ -2782,22 +2795,22 @@ func main() {
 			}
 			kv := strings.SplitN(part, "=", 2)
 			if len(kv) != 2 {
-				log.Fatalf("kavach: -layout wants sku=path pairs, got %q", part)
+				return fmt.Errorf("kavach: -layout wants sku=path pairs, got %q", part)
 			}
 			name := strings.ToLower(strings.TrimSpace(kv[0]))
 			if name == "" {
-				log.Fatalf("kavach: -layout name is empty")
+				return fmt.Errorf("kavach: -layout name is empty")
 			}
 			b, err := os.ReadFile(strings.TrimSpace(kv[1]))
 			if err != nil {
-				log.Fatalf("kavach: -layout %s: %v", name, err)
+				return fmt.Errorf("kavach: -layout %s: %v", name, err)
 			}
 			var lo Layout
 			if err := json.Unmarshal(b, &lo); err != nil {
-				log.Fatalf("kavach: -layout %s: %v", name, err)
+				return fmt.Errorf("kavach: -layout %s: %v", name, err)
 			}
 			if err := lo.validate(); err != nil {
-				log.Fatalf("kavach: -layout %s: %v", name, err)
+				return fmt.Errorf("kavach: -layout %s: %v", name, err)
 			}
 			layouts[name] = &lo
 		}
@@ -2822,7 +2835,7 @@ func main() {
 		if nShards > 1 { // per-shard state directories keep WALs and snapshots isolated
 			sub := filepath.Join(filepath.Dir(*logPath), fmt.Sprintf("shard-%02d", i))
 			if err := os.MkdirAll(sub, 0o755); err != nil {
-				log.Fatalf("shard state dir: %v", err)
+				return fmt.Errorf("shard state dir: %v", err)
 			}
 			bookPath = filepath.Join(sub, filepath.Base(*logPath))
 			holdPath = filepath.Join(sub, filepath.Base(*holdsLog))
@@ -2930,18 +2943,18 @@ func main() {
 			}
 			sink, err := NewPgSink(*pgDSN, sinkID, []string{bookPath, holdPath}, &e.pgShipped, &e.pgFailed)
 			if err != nil {
-				log.Fatalf("postgres sink: %v", err)
+				return fmt.Errorf("postgres sink: %v", err)
 			}
 			_ = sink
 			log.Printf("kavach write-behind: shipping %s and %s to Postgres (node %s)", bookPath, holdPath, sinkID)
 		}
 		bookGC, err := NewGroupCommit(bookPath, 200000)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		holdGC, err := NewGroupCommit(holdPath, 200000)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		e.bookGC = bookGC
 		e.holdGC = holdGC
@@ -3018,7 +3031,7 @@ func main() {
 
 	if *replFromSpec != "" {
 		if *snapshotEvery > 0 || *snapshotInterval > 0 {
-			log.Fatal("kavach: a replication follower cannot enable snapshots in phase 1 (its WAL tail is applied live; snapshots on a follower come later)")
+			return fmt.Errorf("kavach: a replication follower cannot enable snapshots in phase 1 (its WAL tail is applied live; snapshots on a follower come later)")
 		}
 		e.replFrom = *replFromSpec
 		go e.runFollower()
@@ -3061,5 +3074,17 @@ func main() {
 		defer shutdownTracing(context.Background())
 		log.Printf("kavach: otel tracing on, endpoint %s, sample ratio %.2f", *otelEndpoint, *otelRatio)
 	}
-	log.Fatal(http.ListenAndServe(*addr, mon.middleware(e.tracingMiddleware(methodGuard(http.DefaultServeMux)))))
+	srv := &http.Server{Addr: *addr, Handler: mon.middleware(e.tracingMiddleware(methodGuard(http.DefaultServeMux)))}
+	go func() { // graceful shutdown on SIGINT/SIGTERM: drain, then the logs stay the truth
+		sigs := make(chan os.Signal, 1)
+		signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+		<-sigs
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}()
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		return err
+	}
+	return nil
 }
