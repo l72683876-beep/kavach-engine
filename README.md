@@ -1,6 +1,8 @@
 # Kavach
 
 [![CI](https://github.com/l72683876-beep/kavach-engine/actions/workflows/test.yml/badge.svg)](https://github.com/l72683876-beep/kavach-engine/actions/workflows/test.yml)
+[![codecov](https://codecov.io/gh/l72683876-beep/kavach-engine/graph/badge.svg)](https://codecov.io/gh/l72683876-beep/kavach-engine)
+[![Go Reference](https://pkg.go.dev/badge/github.com/l72683876-beep/kavach-engine.svg)](https://pkg.go.dev/github.com/l72683876-beep/kavach-engine)
 [![Go](https://img.shields.io/badge/Go-1.22-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4ade80.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/Live_demo-kavach--live.onrender.com-22d3ee)](https://kavach-live.onrender.com)
