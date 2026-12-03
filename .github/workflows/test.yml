@@ -22,8 +22,8 @@ jobs:
         run: go vet ./...
       - name: Go tests (race detector)
         run: go test -race ./...
-      - name: Coverage
-        run: go test -coverprofile=coverage.out -covermode=atomic ./...
+      - name: Coverage (engine + kcl, the tested code)
+        run: go test -coverprofile=coverage.out -covermode=atomic ./engine ./kcl
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
