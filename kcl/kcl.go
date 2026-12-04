@@ -183,7 +183,7 @@ func parseStatement(cfg *Config, toks []string) error {
 	if !member(name) {
 		return unknown(name)
 	}
-	if name != "rate-limit" && cfg.Set[name] {
+	if !strings.HasPrefix(name, "rate-limit") && cfg.Set[name] {
 		return fmt.Errorf("%q appears twice; each setting may be set once", name)
 	}
 	switch name {

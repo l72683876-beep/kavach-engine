@@ -2611,7 +2611,7 @@ func runMain(args []string) error {
 			return fmt.Errorf("config file %s:\n%s", *cfgPath, err)
 		}
 		cliSet := map[string]bool{}
-		flag.Visit(func(f *flag.Flag) { cliSet[f.Name] = true })
+		fs.Visit(func(f *flag.Flag) { cliSet[f.Name] = true }) // this run's own flags: CLI beats config file
 		apply := func(name string, fn func()) {
 			if !cliSet[name] && cfg.Set[name] {
 				fn()
@@ -2620,22 +2620,20 @@ func runMain(args []string) error {
 		apply("seats", func() { *seats = cfg.Seats })
 		apply("listen", func() { *addr = cfg.Addr })
 		apply("workers", func() { *workers = cfg.Workers })
-		apply("log", func() { *logPath = cfg.LogPath })
+		apply("bookings-log", func() { *logPath = cfg.LogPath })
 		apply("holds-log", func() { *holdsLog = cfg.HoldsLogPath })
 		apply("hold-ttl", func() { *holdTTL = cfg.HoldTTLSeconds })
 		apply("waitlist-cap", func() { *waitCap = cfg.WaitlistCap })
-		apply("webhook-url", func() { *webhookURL = cfg.WebhookURL })
+		apply("waitlist-webhook", func() { *webhookURL = cfg.WebhookURL })
 		apply("peers", func() { *peersSpec = cfg.PeersSpec })
-		apply("pg-dsn", func() { *pgDSN = cfg.PGDSN })
-		apply("node-id", func() { *nodeID = cfg.NodeID })
-		apply("chaos-stall-ms", func() { *chaosStallMs = cfg.ChaosStallMs })
+		apply("postgres", func() { *pgDSN = cfg.PGDSN })
+		apply("node", func() { *nodeID = cfg.NodeID })
+		apply("chaos-stall", func() { *chaosStallMs = cfg.ChaosStallMs })
 		apply("chaos-prob", func() { *chaosProb = cfg.ChaosProb })
 		apply("api-keys", func() { *apiKeys = cfg.APIKeys })
 		apply("hmac-secret", func() { *secret = cfg.HMACSecret })
-		apply("user-rate", func() { *userRate = cfg.UserRate })
-		apply("user-burst", func() { *userBurst = cfg.UserBurst })
-		apply("ip-rate", func() { *ipRate = cfg.IPRate })
-		apply("ip-burst", func() { *ipBurst = cfg.IPBurst })
+		apply("rate-limit-user", func() { *userRate, *userBurst = cfg.UserRate, cfg.UserBurst })
+		apply("rate-limit-ip", func() { *ipRate, *ipBurst = cfg.IPRate, cfg.IPBurst })
 		if cfg.SaleLabel != "" {
 			log.Printf("loaded config %s: %s", *cfgPath, cfg.SaleLabel)
 		} else {
@@ -3036,9 +3034,7 @@ func runMain(args []string) error {
 		e.replFrom = *replFromSpec
 		go e.runFollower()
 	}
-	// a fresh mux per boot: the test battery boots runMain many times in one
-	// process; a shared default mux would panic on the second registration
-	mux := http.NewServeMux()
+	mux := http.NewServeMux() // runMain owns its routes: a test can boot several engines in one process
 	if *replKeySpec != "" && *replSecretSpec != "" {
 		e.replKey = *replKeySpec
 		e.replSecret = []byte(*replSecretSpec)
