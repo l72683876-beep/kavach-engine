@@ -9,3 +9,4 @@ engine/snap_*.jsonl*
 engine/snapshot-*.bin
 engine/*.jsonl
 engine/*.txt
+coverage*.out
