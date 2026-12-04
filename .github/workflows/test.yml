@@ -35,3 +35,31 @@ jobs:
           files: coverage.out,coverage-redis.out
           fail_ci_if_error: false
           use_oidc: true
+
+  postgres-sink:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kavach
+          POSTGRES_PASSWORD: kavach
+          POSTGRES_DB: kavach
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kavach"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Vet (postgres tag)
+        run: go vet -tags postgres ./engine
+      - name: Live Postgres sink: ship, cursor advance, resume
+        env:
+          KAVACH_TEST_PG_DSN: postgres://kavach:kavach@localhost:5432/kavach?sslmode=disable
+        run: go test -tags postgres -race -run PgSink -count 1 -v ./engine
