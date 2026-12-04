@@ -27,9 +27,11 @@ jobs:
         run: go test -race ./...
       - name: Coverage (engine + kcl, the tested code)
         run: go test -coverprofile=coverage.out -covermode=atomic ./engine ./kcl
+      - name: Coverage (redis-tagged profile, shared buckets + waitlist)
+        run: go test -race -tags redis -covermode=atomic -coverprofile=coverage-redis.out ./engine
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
-          files: coverage.out
+          files: coverage.out,coverage-redis.out
           fail_ci_if_error: false
           use_oidc: true
