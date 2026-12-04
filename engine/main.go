@@ -3034,10 +3034,12 @@ func runMain(args []string) error {
 		e.replFrom = *replFromSpec
 		go e.runFollower()
 	}
-	mux := http.NewServeMux() // runMain owns its routes: a test can boot several engines in one process
-	if *replKeySpec != "" && *replSecretSpec != "" {
+	if *replKeySpec != "" && *replSecretSpec != "" { // before any goroutine or server starts: runFollower and the handlers read them
 		e.replKey = *replKeySpec
 		e.replSecret = []byte(*replSecretSpec)
+	}
+	mux := http.NewServeMux() // runMain owns its routes: a test can boot several engines in one process
+	if *replKeySpec != "" && *replSecretSpec != "" {
 		mux.HandleFunc("/internal/replicate", e.handleReplicate)
 		mux.HandleFunc("/internal/promote", e.handlePromote)
 	}
