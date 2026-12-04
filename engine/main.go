@@ -3027,16 +3027,16 @@ func runMain(args []string) error {
 		log.Printf("kavach recovery: %d bookings, %d reservations, %d waitlist entries restored", recBook, recRes, recWait)
 	}
 
+	if *replKeySpec != "" && *replSecretSpec != "" { // before any goroutine or server starts: runFollower and the handlers read them
+		e.replKey = *replKeySpec
+		e.replSecret = []byte(*replSecretSpec)
+	}
 	if *replFromSpec != "" {
 		if *snapshotEvery > 0 || *snapshotInterval > 0 {
 			return fmt.Errorf("kavach: a replication follower cannot enable snapshots in phase 1 (its WAL tail is applied live; snapshots on a follower come later)")
 		}
 		e.replFrom = *replFromSpec
 		go e.runFollower()
-	}
-	if *replKeySpec != "" && *replSecretSpec != "" { // before any goroutine or server starts: runFollower and the handlers read them
-		e.replKey = *replKeySpec
-		e.replSecret = []byte(*replSecretSpec)
 	}
 	mux := http.NewServeMux() // runMain owns its routes: a test can boot several engines in one process
 	if *replKeySpec != "" && *replSecretSpec != "" {
