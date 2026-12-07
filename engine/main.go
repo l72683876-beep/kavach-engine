@@ -2586,6 +2586,7 @@ func runMain(args []string) error {
 	monitorErrSpike := fs.Int("monitor-error-spike", 10, "monitoring: alert after this many 5xx responses engine-wide in a window (0 = off)")
 	monitorCooldown := fs.Int("monitor-cooldown-seconds", 30, "monitoring: minimum seconds between two alerts of the same type for one identity")
 	monitorOff := fs.Bool("monitor-off", false, "monitoring: turn the engine-wide monitor off (default on, observation only)")
+	pprofOn := fs.Bool("pprof", false, "profiling: serve Go pprof endpoints at /debug/pprof (heap, goroutine, block, mutex, CPU profile); opt-in, trusted networks only")
 	otelEndpoint := fs.String("otel-endpoint", "", "OpenTelemetry: OTLP/HTTP endpoint to export request spans to, e.g. http://localhost:4318 (empty = tracing off)")
 	otelRatio := fs.Float64("otel-ratio", 1, "OpenTelemetry: trace sample ratio 0..1 (1 = trace every request)")
 	apiKeys := fs.String("api-keys", "", "API keys as key:tenant,key:tenant (empty = local mode, auth off)")
@@ -3060,6 +3061,9 @@ func runMain(args []string) error {
 	mux.HandleFunc("/metrics/prometheus", sr.handleMetricsProm)
 	if mon != nil {
 		mux.HandleFunc("/monitor", mon.handleStatus) // observation counters; no identities, no request data
+	}
+	if *pprofOn {
+		mountPprof(mux) // opt-in profiling: heap, goroutine, block, mutex; see docs/PROFILING.md
 	}
 	mode := "local (auth off)"
 	if e.auth.enabled {
