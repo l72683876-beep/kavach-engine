@@ -147,10 +147,16 @@ func (inv *Inventory) commit(seats []int) {
 
 // release returns held seats to the free pool (cancel or expiry).
 func (inv *Inventory) release(seats []int) {
+	n := int64(0)
 	for _, s := range seats {
-		atomic.CompareAndSwapInt32(&inv.seats[s-inv.offset], seatHeld, seatFree)
+		if s-inv.offset < 0 || s-inv.offset >= len(inv.seats) {
+			continue // replaying a log from a bigger inventory: nothing to release
+		}
+		if atomic.CompareAndSwapInt32(&inv.seats[s-inv.offset], seatHeld, seatFree) {
+			n++
+		}
 	}
-	atomic.AddInt64(&inv.held, -int64(len(seats)))
+	atomic.AddInt64(&inv.held, -n)
 }
 
 // markSold/markHeld/freeHeld apply global seat indices outside the normal
