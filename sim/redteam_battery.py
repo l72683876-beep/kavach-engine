@@ -6473,10 +6473,10 @@ def parallel_confirm_different_rids():
             return check("race", "parallel confirm of 6 different rids: setup fail", False, "hold %d st=%s body=%s" % (i, st, json.dumps(body)[:120]))
         rids.append(rid)
     with ThreadPoolExecutor(6) as ex:
-        outs = list(ex.map(lambda r: post(ER, "/confirm", {"reservation_id": r})[0], rids))
+        outs = list(ex.map(lambda i: post(ER, "/confirm", {"reservation_id": rids[i], "user_id": "rt-103pc%d" % i})[0], range(6)))
     time.sleep(0.5)
     ok = all(o == 200 for o in outs) and conserved()
-    return check("race", "parallel confirm of 6 different rids: all 200, conserved", ok, "outs=%s" % outs)
+    return check("race", "parallel confirm of 6 different rids (with owner user_id): all 200, conserved", ok, "outs=%s" % outs)
 parallel_confirm_different_rids()
 def webhook_truncated_json():
     body = '{"event":"paym'
