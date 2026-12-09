@@ -15,6 +15,10 @@ for any flash sale: e-commerce drop sales, event and hotel bookings, ticket queu
 waitlists, or anything limited that thousands of buyers want at the same second. It is one
 small, readable Go service that any app can put in front of its own logic.
 
+**Also known as:** inventory reservation system, overselling prevention, flash-sale
+engine, seat and ticket booking, idempotent booking API, crash-safe holds, distributed
+rate limiting, sharding, Postgres and Redis backed, Go library.
+
 **Try it live:** [kavach-live.onrender.com](https://kavach-live.onrender.com) is a real
 flash-sale storefront (Aurora) running on Kavach. Browse deals, hold a seat, and watch
 the live seat board and 3D event venue under real load.
