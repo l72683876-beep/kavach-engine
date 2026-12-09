@@ -9,7 +9,7 @@ Short answer: no, because the heavy work never touches the stampede path.
 
 A flash sale has two very different moments:
 
-1. **The stampede** - lakhs of people hitting "buy" at the same second, fighting
+1. **The stampede** - tens of thousands of buyers hitting "buy" at the same second, fighting
    for limited stock. This is the only moment where speed decides whether the
    system survives. In Kavach this is the `/reserve` path: validate, rate-limit,
    hold seats atomically, respond in single-digit milliseconds.

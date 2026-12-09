@@ -5,7 +5,7 @@ and engine on the SAME box, so end-user latency includes client-side queueing
 at 20,000 concurrent connections. Engine built from main at commit with
 multi-shard (0a095bc). Latency percentiles are per HTTP attempt.
 
-## Run A: Tatkal-style burst, protections ON (defaults)
+## Run A: Flash-sale burst, protections ON (defaults)
 
 Single shard, 20,000 seats, 20,000 users each retrying up to 8x.
 

@@ -7,12 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-4ade80.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/Live_demo-kavach--live.onrender.com-22d3ee)](https://kavach-live.onrender.com)
 
-> Lakhs of people hit "book" in the same second. Kavach is the small Go engine that
+> Thousands of people hit "book" in the same second. Kavach is the small Go engine that
 > decides, in nanoseconds, who gets the seat: no double-sells, no crashes, no hangs.
 
 **Kavach** (Hindi for "armor") is an open-source inventory-reservation and booking engine
 for any flash sale: e-commerce drop sales, event and hotel bookings, ticket queues,
-waitlists, or anything limited that lakhs of people want at the same second. It is one
+waitlists, or anything limited that thousands of buyers want at the same second. It is one
 small, readable Go service that any app can put in front of its own logic.
 
 **Try it live:** [kavach-live.onrender.com](https://kavach-live.onrender.com) is a real
@@ -24,15 +24,15 @@ to method+URI, user-bound idempotency keys, and 409 responses on /book, was revi
 chosen by [XERJ](https://github.com/xerj-org/xerj) (an AI-native search engine used by
 coding agents) as a worked reference implementation, with attribution to this repo.
 
-IRCTC's Tatkal rush (lakhs of people hitting the same train seats at 10:00 AM) is the
-stress test we benchmark against, because it is the hardest version of this problem.
-The engine itself knows nothing about trains.
+A drop-sale rush (tens of thousands of buyers hitting the same inventory the instant
+a sale opens) is the stress test we benchmark against, because it is the hardest
+version of this problem. The engine itself knows nothing about any specific business.
 
 ## What Kavach is, and is not
 
 Kavach is a small, embeddable core: inventory, holds, confirm/release, rate limiting,
 crash recovery, sharding. It is deliberately NOT a full e-commerce platform. Pricing,
-coupons, taxes (GST), user verification and payment flows stay in YOUR application
+coupons, taxes (VAT/GST), user verification and payment flows stay in YOUR application
 layer, where they belong. That is a design choice, not a missing feature: keeping heavy
 business logic out of the hot path is exactly why the core stays fast, and mature
 commerce systems separate these layers the same way.
@@ -63,7 +63,7 @@ chaos, recovery and cluster suites. CI runs the same script on every push.
 
 ## Why this exists
 
-On a real Tatkal morning, thousands of people hit "book" in the same second.
+On a real drop morning, thousands of people hit "book" in the same second.
 Most systems die one of three ways: the database drowns, the process runs out of memory,
 or the app hangs and users wait forever. Kavach is designed against those three failures:
 
@@ -443,7 +443,7 @@ A hands-on walkthrough of everything above, written for a browser tab:
 
 ```bash
 pip install aiohttp
-# Tatkal burst: 20,000 users fire at once for 5,000 seats
+# Flash-sale burst: 20,000 users fire at once for 5,000 seats
 python sim/simulate.py --users 20000 --concurrency 10000
 
 # sustained hammer: 1,000,000 requests with 10% bots
@@ -524,7 +524,7 @@ was the bottleneck in every run; the engine's own latency percentiles are server
 
 | Test | Load | Result |
 |---|---|---|
-| Tatkal burst | 20,000 users at once, 5,000 seats | Exactly 5,000 seats sold, 0 double-bookings, 0 errors, p50 0.005 ms, p99 5.6 ms |
+| Flash-sale burst | 20,000 users at once, 5,000 seats | Exactly 5,000 seats sold, 0 double-bookings, 0 errors, p50 0.005 ms, p99 5.6 ms |
 | Sustained hammer | 1,000,000 requests, 100k users, 10% bots, 2,000 seats | Exactly 2,000 seats sold, 998,000 clean instant sold-outs, 0 errors, 0 crashes, p50 0.004 ms, p99 1.1 ms |
 | Bot flood | 135,033 requests in 64 s, 50 fixed identities, half bots | 128,575 rate-limited at the edge (95%), exactly 2,000 seats sold, 0 errors, p99 0.28 ms |
 | Chaos | Engine process frozen mid-rush, then resumed | Recovered and finished with perfect accuracy; no data loss |
