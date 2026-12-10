@@ -557,6 +557,12 @@ was the bottleneck in every run; the engine's own latency percentiles are server
 5. ~~Chaos v2~~ shipped in v1.9 (contained worker panics, random stalls)
 6. ~~Multi-node~~ shipped in v2.0 (seat-range sharding, ring forwarding, disjoint ID ranges)
 
+## Community
+
+Questions, ideas and bug reports: the Kavach community runs on Zulip at
+[kavach.zulipchat.com](https://kavach.zulipchat.com) (Zulip Cloud Standard plan, sponsored
+by Zulip for open source). For code bugs, open a GitHub issue.
+
 ## License
 
 MIT. Take it, use it, build your app on it.
