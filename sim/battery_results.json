@@ -4366,7 +4366,7 @@
    "cat": "auth",
    "name": "duplicate X-Kavach-Timestamp headers (sig over first): no 5xx, conserved",
    "ok": true,
-   "detail": "st=400"
+   "detail": "st=400 (attempt1 reset, attempt2 st=400)"
   },
   {
    "cat": "auth",
