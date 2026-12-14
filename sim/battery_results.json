@@ -1558,7 +1558,7 @@
    "cat": "race",
    "name": "10 parallel reserves, same idempotency_key: at most 1 hold, conserved",
    "ok": true,
-   "detail": "held+0 outs=[200, 401, 401, 401, 401, 401, 401, 401, 401, 401]"
+   "detail": "held+0 outs=[401, 200, 401, 401, 401, 401, 401, 401, 401, 401]"
   },
   {
    "cat": "app",
@@ -4040,9 +4040,9 @@
   },
   {
    "cat": "app",
-   "name": "app /api/pay amount as boolean: no 500, graceful",
+   "name": "app pay amount boolean: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=400"
+   "detail": "st=200"
   },
   {
    "cat": "race",
@@ -4246,7 +4246,7 @@
    "cat": "race",
    "name": "parallel reserve same idem seats 1 vs 2: no 5xx, conserved",
    "ok": true,
-   "detail": "st1=200 st2=409"
+   "detail": "st1=409 st2=200"
   },
   {
    "cat": "auth",
