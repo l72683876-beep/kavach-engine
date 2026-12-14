@@ -328,13 +328,13 @@
    "cat": "race",
    "name": "control booking works",
    "ok": true,
-   "detail": "{'status': 'confirmed', 'seats': [19, 20], 'booking_id': 'BK00000013'}"
+   "detail": "{'status': 'confirmed', 'seats': [18, 19], 'booking_id': 'BK00000013'}"
   },
   {
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=5 ids=1"
+   "detail": "confirmed=3 ids=1"
   },
   {
    "cat": "race",
@@ -460,7 +460,7 @@
    "cat": "app",
    "name": "hold->pay->booking happy path",
    "ok": true,
-   "detail": "{'booking_id': 'BK00000018', 'ok': True, 'seats': [30]}"
+   "detail": "{'booking_id': 'BK00000018', 'ok': True, 'seats': [26]}"
   },
   {
    "cat": "app",
@@ -736,7 +736,7 @@
    "cat": "state",
    "name": "same idem key, reordered JSON keys: idempotent, exactly one sale",
    "ok": true,
-   "detail": "r1=200 r2=200 {'status': 'confirmed', 'seats': [29], 'booking_id sold 21->22"
+   "detail": "r1=200 r2=200 {'status': 'confirmed', 'seats': [25], 'booking_id sold 21->22"
   },
   {
    "cat": "fuzz",
@@ -4246,7 +4246,7 @@
    "cat": "race",
    "name": "parallel reserve same idem seats 1 vs 2: no 5xx, conserved",
    "ok": true,
-   "detail": "st1=409 st2=200"
+   "detail": "st1=200 st2=409"
   },
   {
    "cat": "auth",
