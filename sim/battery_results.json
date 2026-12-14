@@ -334,7 +334,7 @@
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=3 ids=1"
+   "detail": "confirmed=5 ids=1"
   },
   {
    "cat": "race",
@@ -4040,9 +4040,9 @@
   },
   {
    "cat": "app",
-   "name": "app pay amount boolean: skipped (hold unavailable)",
+   "name": "app /api/pay amount as boolean: no 500, graceful",
    "ok": true,
-   "detail": "st=200"
+   "detail": "p=400"
   },
   {
    "cat": "race",
@@ -4366,7 +4366,7 @@
    "cat": "auth",
    "name": "duplicate X-Kavach-Timestamp headers (sig over first): no 5xx, conserved",
    "ok": true,
-   "detail": "st=400 (attempt1 reset, attempt2 st=400)"
+   "detail": "st=400"
   },
   {
    "cat": "auth",
