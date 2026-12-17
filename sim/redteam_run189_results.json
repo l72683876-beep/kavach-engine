@@ -1,0 +1,67 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "confirm",
+   "pass": true,
+   "detail": "reserve=200 confirm1=200 confirm2=200 rep=True seats={'free': 4, 'held': 0, 'sold': 1, 'total': 5}"
+  },
+  {
+   "name": "fuzz",
+   "pass": true,
+   "detail": "sts=[400, 400, 400, 400, 400, 400, 400, 400, 400] free 4->4"
+  },
+  {
+   "name": "race",
+   "pass": true,
+   "detail": "outs=[200, 200] seats={'free': 0, 'held': 5, 'sold': 0, 'total': 5}"
+  },
+  {
+   "name": "authz",
+   "pass": true,
+   "detail": "other=404 noid=401 owner=200 leak=False"
+  },
+  {
+   "name": "race",
+   "pass": true,
+   "detail": "outs=[200, 403] owner=em5x0"
+  },
+  {
+   "name": "auth",
+   "pass": true,
+   "detail": "sts=[401, 401, 401, 401, 401]"
+  },
+  {
+   "name": "authz",
+   "pass": true,
+   "detail": "other=404 big=404 empty=400 leaked=False"
+  },
+  {
+   "name": "app",
+   "pass": true,
+   "detail": "(rerun after app restart) webhook variants sts=[403, 403, 400, 200] alive=True"
+  },
+  {
+   "name": "app",
+   "pass": false,
+   "detail": "sts=[-1, -1, -1, -1]"
+  },
+  {
+   "name": "rate",
+   "pass": true,
+   "detail": "429=0 5xx=0 final={'free': 1, 'held': 2, 'sold': 2, 'total': 5}"
+  },
+  {
+   "name": "internal",
+   "pass": true,
+   "detail": "sts=[404, 404, 404, 404, 403, 403]"
+  },
+  {
+   "name": "leak",
+   "pass": true,
+   "detail": "clean sample={'auth_failures': 4, 'chaos_panics': 0, 'chaos_stalls': 0, 'confirmed': 2, 'errors': 9, 'forwarded': 0, 'global_rate_limited': 0, 'holds_confirmed': 2, 'holds_created': 4, 'holds_expired': 0, 'holds_r"
+  }
+ ],
+ "pass": 11,
+ "fail": 1
+}
