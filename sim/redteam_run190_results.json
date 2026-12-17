@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "en1",
+   "pass": true,
+   "detail": "OPTIONS=405,HEAD=405,TRACE=405,PATCH=405,lower=405,override=405,conserved=True"
+  },
+  {
+   "name": "en2",
+   "pass": true,
+   "detail": "/book?cb=1=401,/book?x=yyyyyyyyyy=401,/b%6Fok=401,/BOok=404,/book/=404,/%62ook=401,conserved=True"
+  },
+  {
+   "name": "en3",
+   "pass": true,
+   "detail": "dupsig=401,dupts=401,dupauth=401,bigrid=401,upperhex=401,conserved=True"
+  },
+  {
+   "name": "en4",
+   "pass": true,
+   "detail": "17981286=401,17969190=401,123.456=401,1e10=401,-12345=401,=401,00017975=400,+1797523=400,conserved=True"
+  },
+  {
+   "name": "en5",
+   "pass": true,
+   "detail": "400,400,400,400,400,400,400,400,400,conserved=True"
+  },
+  {
+   "name": "en6",
+   "pass": true,
+   "detail": "transfer=400,transfer=400,transfer=400,transfer=400,transfer=400,release=400,release=400,confirm=400,confirm=400,conserved=True"
+  },
+  {
+   "name": "en7",
+   "pass": true,
+   "detail": "/BOOK=404,/BooK=404,/book/./=307,/x/../book=307,/book%2f=404,/seats%00=404,/BOOK%2F=404,/./book=307,conserved=True"
+  },
+  {
+   "name": "en8",
+   "pass": true,
+   "detail": "empty=400,big=400,space=200,same-key-diff-seats a=200 b=409,conserved=True"
+  },
+  {
+   "name": "en12",
+   "pass": true,
+   "detail": "xfer-held=409,confirm=200,self=200,a2b=200,case-owner=403,rel-after=409,conc-xfer=[200, 403],conserved=True"
+  },
+  {
+   "name": "en9",
+   "pass": true,
+   "detail": "c0=409,c1=409,c2=409,c3=409,c4=409,c5=409,c6=409,c7=409,c8=409,c9=409,fill=18/19,refill=19/19,boundary=[(200, 'confirmed'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out')] wins=1,conserved=True"
+  },
+  {
+   "name": "en10",
+   "pass": true,
+   "detail": "fill=30/30,1000seats=400,dupuser=False multi-entry=True,cross-cancel=404,forged-promote=404,conserved=True"
+  },
+  {
+   "name": "en11",
+   "pass": true,
+   "detail": "hold-bool=400,hold-str=400,hold-float=400,hold-neg=400,hold-huge=400,wl-huge=400,cross-pay=404,wh-nobody=403,state=200"
+  }
+ ]
+}
