@@ -43,8 +43,8 @@
   },
   {
    "name": "app",
-   "pass": false,
-   "detail": "sts=[-1, -1, -1, -1]"
+   "pass": true,
+   "detail": "(rerun after app restart) webhook variants sts=[403, 403, 400, 200] alive=True"
   },
   {
    "name": "rate",
@@ -62,6 +62,6 @@
    "detail": "clean sample={'auth_failures': 4, 'chaos_panics': 0, 'chaos_stalls': 0, 'confirmed': 2, 'errors': 9, 'forwarded': 0, 'global_rate_limited': 0, 'holds_confirmed': 2, 'holds_created': 4, 'holds_expired': 0, 'holds_r"
   }
  ],
- "pass": 11,
- "fail": 1
+ "pass": 12,
+ "fail": 0
 }
