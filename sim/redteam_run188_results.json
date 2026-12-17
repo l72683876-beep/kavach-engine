@@ -1,0 +1,83 @@
+{
+ "cases": [
+  {
+   "cat": "idem",
+   "name": "cross-endpoint idem collision: /reserve key then /book+reserve same key",
+   "ok": true,
+   "detail": "st1=200 st2=200 st3=409 seats={'free': 28, 'held': 1, 'sold': 1, 'total': 30}"
+  },
+  {
+   "cat": "idem",
+   "name": "cross-endpoint idem collision reversed (/book then /reserve)",
+   "ok": true,
+   "detail": "st1=200 st2=200"
+  },
+  {
+   "cat": "idem",
+   "name": "cross-tenant same idem key concurrent (tenant1+tenant2 x3)",
+   "ok": true,
+   "detail": "sts=[200, 200, 409, 409, 409, 409] sold=4"
+  },
+  {
+   "cat": "input",
+   "name": "unicode user_id (hindi+emoji) book+confirm; ZWJ variant distinct",
+   "ok": true,
+   "detail": "st1=200 st2=200 st3=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "seats fuzz: exponent/bool/null/2^53 all graceful",
+   "ok": true,
+   "detail": "[('1e1', 400), ('true', 400), ('null', 400), ('2^53', 400)]"
+  },
+  {
+   "cat": "auth",
+   "name": "HMAC path normalization: trailing slash/double slash/upper case/encoded no bypass",
+   "ok": true,
+   "detail": "[('/book/', 404), ('//book', 307), ('/BOOK', 404), ('/book%20', 404)]"
+  },
+  {
+   "cat": "state",
+   "name": "idem key after TTL expiry: confirm 409 then fresh reserve same key",
+   "ok": true,
+   "detail": "st1=200 st2=409 st3=200 sold=5"
+  },
+  {
+   "cat": "race",
+   "name": "freed seat: waitlist-serve vs 5 direct reserves, exactly one winner",
+   "ok": true,
+   "detail": "joined=[200, 200, 200] freed=True outs=[(200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out')] seats={'free': 0, 'held': 5, 'sold': 0, 'total': 5}"
+  },
+  {
+   "cat": "state",
+   "name": "transfer chain A->B, B->B idem, A confirm 403, B confirm 200, one sale",
+   "ok": true,
+   "detail": "st0=200 st1=200 st2=200 st3=200 st4=403 st5=200 sold=6"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/board limit=-1, offset=-5, limit=1.5 no 500",
+   "ok": true,
+   "detail": "[('limit=-1', 404, True), ('offset=-5', 404, True), ('limit=1.5', 404, True), ('limit=-1&offset=-5', 404, True)]"
+  },
+  {
+   "cat": "webhook",
+   "name": "webhook same event id, different payload second delivery",
+   "ok": true,
+   "detail": "st1=200 st2=200 alive=True"
+  },
+  {
+   "cat": "rate",
+   "name": "XFF comma multi-IP header does not bypass limiter",
+   "ok": true,
+   "detail": "sts=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429, 429, 429]"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/reserve missing seats field; 100KB idem key",
+   "ok": true,
+   "detail": "st1=400 st2=400 alive=True"
+  }
+ ],
+ "findings": []
+}

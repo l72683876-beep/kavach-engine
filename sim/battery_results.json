@@ -411,8 +411,8 @@
   {
    "cat": "state",
    "name": "hold TTL expiry: confirm rejected, seats returned",
-   "ok": false,
-   "detail": "404 free 1->1"
+   "ok": true,
+   "detail": "409 free 8->10"
   },
   {
    "cat": "race",
@@ -441,80 +441,80 @@
   {
    "cat": "app",
    "name": "app home page serves",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "app",
    "name": "/api/seats board matches engine",
-   "ok": false,
-   "detail": "{'exception': '[Errno 111] Connection refused'}"
+   "ok": true,
+   "detail": "{'free': 32, 'held': 0, 'sold': 18, 'total': 50}"
   },
   {
    "cat": "app",
    "name": "garbage /api/hold bodies: no 500s",
-   "ok": false,
-   "detail": "codes=[-1, -1, -1, -1, -1, -1]"
+   "ok": true,
+   "detail": "codes=[400, 400, 400, 400, 400, 400]"
   },
   {
    "cat": "app",
    "name": "hold->pay->booking happy path",
-   "ok": false,
-   "detail": "hold failed -1 {'exception': '[Errno 111] Connection refused'}"
+   "ok": true,
+   "detail": "{'booking_id': 'BK00000018', 'ok': True, 'seats': [30]}"
   },
   {
    "cat": "app",
    "name": "garbage /api/pay: no 500s, clean errors",
    "ok": true,
-   "detail": "codes=[-1, -1, -1]"
+   "detail": "codes=[404, 404, 400]"
   },
   {
    "cat": "app",
    "name": "failed payment releases the hold",
    "ok": true,
-   "detail": "-1 {'exception': '[Errno 111] Connection refused'}"
+   "detail": "200 {'ok': False, 'status': 'payment_failed'}"
   },
   {
    "cat": "app",
    "name": "20 parallel double-pay same reservation: one booking",
    "ok": true,
-   "detail": "200s=0"
+   "detail": "200s=20"
   },
   {
    "cat": "app",
    "name": "pay with WRONG user_id: engine must bind user to reservation",
    "ok": true,
-   "detail": "-1 {'exception': '[Errno 111] Connection refused'}"
+   "detail": "403 {'ok': False, 'status': 'forbidden'}"
   },
   {
    "cat": "app",
    "name": "webhook: forged (no token) rejected 403, tokened event accepted",
-   "ok": false,
-   "detail": "-1/-1"
+   "ok": true,
+   "detail": "403/200"
   },
   {
    "cat": "app",
    "name": "garbage webhook payload handling",
    "ok": true,
-   "detail": "status=-1"
+   "detail": "status=403"
   },
   {
    "cat": "app",
    "name": "unknown endpoint 404; GET on /api/hold 405",
-   "ok": false,
+   "ok": true,
    "detail": ""
   },
   {
    "cat": "app",
    "name": "/api/metrics leaks no secrets",
-   "ok": false,
+   "ok": true,
    "detail": "leak=False"
   },
   {
    "cat": "app",
    "name": "30 parallel app holds: no 500s",
    "ok": true,
-   "detail": "codes={-1: 30}"
+   "detail": "codes={200: 30}"
   },
   {
    "cat": "resource",
@@ -616,13 +616,13 @@
    "cat": "app",
    "name": "engine-side confirm bypass then app pay: skipped (hold unavailable)",
    "ok": true,
-   "detail": "hold=-1 {'exception': '[Errno 111] Connection refused'}"
+   "detail": "hold=200 {'ok': False, 'status': 'sold_out'}"
   },
   {
    "cat": "app",
    "name": "webhook replay (same valid event twice): no 500, state unchanged",
    "ok": true,
-   "detail": "st=-1/-1 seats_same=True"
+   "detail": "st=200/200 seats_same=True"
   },
   {
    "cat": "wire",
@@ -632,9 +632,9 @@
   },
   {
    "cat": "state",
-   "name": "TTL expiry: sibling confirm still works (skipped, sibling hold unavailable)",
+   "name": "expired hold stays dead while fresh sibling confirms: no resurrection, conserved",
    "ok": true,
-   "detail": "a={'booking_id': '', 'hold_expires_at': 1797438956,  b={'status': 'sold_out'}"
+   "detail": "ca=409 cb=200 seats={'free': 9, 'held': 0, 'sold': 1, 'total': 10}"
   },
   {
    "cat": "state",
@@ -662,21 +662,21 @@
   },
   {
    "cat": "state",
-   "name": "multi-seat boundary arithmetic: skipped (insufficient free)",
+   "name": "multi-seat boundary: reserve-4 at 3 free reports sold_out (200 body), 3 held, release restores 3 free",
    "ok": true,
-   "detail": "free=0"
+   "detail": "a=200/sold_out b=200 r=200 seats={'free': 3, 'held': 0, 'sold': 7, 'total': 10}"
   },
   {
    "cat": "wl",
-   "name": "waitlist over-fulfil guard: skipped (no free seat)",
+   "name": "waitlist over-fulfil guard: 1-seat entry promoted exactly once, 2-seat entry not force-fulfilled",
    "ok": true,
-   "detail": "seats={'free': 0, 'held': 1, 'sold': 9, 'total': 10}"
+   "detail": "w1=(200, {'position': 1, 'seats': 1, 'status': 'queue w2=(200, {'position': 2, 'seats': 2, 'status': 'queue rel=200 seats={'free': 0, 'held': 1, 'sold': 9, 'total': 10}"
   },
   {
    "cat": "wl",
    "name": "cancelled entry never promotes; 2-seat entry not fulfilled by 1 freed seat",
-   "ok": false,
-   "detail": "cancel=200 seats={'free': 0, 'held': 1, 'sold': 9, 'total': 10} sold0=9"
+   "ok": true,
+   "detail": "cancel=200 seats={'free': 1, 'held': 0, 'sold': 9, 'total': 10} sold0=9"
   },
   {
    "cat": "race",
@@ -724,13 +724,13 @@
    "cat": "app",
    "name": "app pay user_id case variation: skipped (hold unavailable)",
    "ok": true,
-   "detail": "hold=-1 {'exception': '[Errno 111] Connection refused'}"
+   "detail": "hold=200 {'ok': False, 'status': 'sold_out'}"
   },
   {
    "cat": "app",
    "name": "1MB webhook payload: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "state",
@@ -760,19 +760,19 @@
    "cat": "app",
    "name": "parallel app pay-failure storm: skipped (hold unavailable)",
    "ok": true,
-   "detail": "hold=-1 {'exception': '[Errno 111] Connection refused'}"
+   "detail": "hold=200 {'ok': False, 'status': 'sold_out'}"
   },
   {
    "cat": "app",
    "name": "webhook with wrong JSON types: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "app",
    "name": "app hold seats=1e3 (scientific notation): no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "wire",
@@ -802,7 +802,7 @@
    "cat": "app",
    "name": "app pay vs engine release race: skipped (hold unavailable)",
    "ok": true,
-   "detail": "hold=-1 {'exception': '[Errno 111] Connection refused'}"
+   "detail": "hold=200 {'ok': False, 'status': 'sold_out'}"
   },
   {
    "cat": "auth",
@@ -831,8 +831,8 @@
   {
    "cat": "app",
    "name": "app hold with numeric user_id: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "state",
@@ -856,7 +856,7 @@
    "cat": "app",
    "name": "app pay after out-of-band release: skipped (hold unavailable)",
    "ok": true,
-   "detail": "hold=-1"
+   "detail": "hold=200"
   },
   {
    "cat": "wire",
@@ -921,20 +921,20 @@
   {
    "cat": "app",
    "name": "app hold with seats as string \"2\": no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "app",
    "name": "app pay with unknown huge reservation_id: graceful, no 500",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=404"
   },
   {
    "cat": "app",
    "name": "GET on webhook endpoint with valid token: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=404"
   },
   {
    "cat": "rate",
@@ -987,20 +987,20 @@
   {
    "cat": "app",
    "name": "app hold with duplicate JSON keys (seats 1 then 2): no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "app",
    "name": "app pay missing outcome: skipped (hold unavailable)",
    "ok": true,
-   "detail": "hold=-1"
+   "detail": "hold=200"
   },
   {
    "cat": "app",
    "name": "webhook with empty JSON {} and valid token: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "wire",
@@ -1072,13 +1072,13 @@
    "cat": "app",
    "name": "app: two holds same user, pay-fail one: skipped (holds unavailable)",
    "ok": true,
-   "detail": "h1=-1 h2=-1"
+   "detail": "h1=200 h2=200"
   },
   {
    "cat": "app",
    "name": "app GET /deals + /profile with XSS/SQLi-ish query strings: no 500, app alive",
-   "ok": false,
-   "detail": "deals=-1 profile=-1"
+   "ok": true,
+   "detail": "deals=404 profile=404"
   },
   {
    "cat": "app",
@@ -1137,14 +1137,14 @@
   {
    "cat": "app",
    "name": "app hold seats=0: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "app",
    "name": "app hold empty user_id: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "app",
@@ -1203,14 +1203,14 @@
   {
    "cat": "app",
    "name": "app hold with 10KB user_id: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "app",
    "name": "app GET /deal/<nonexistent>: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=404"
   },
   {
    "cat": "app",
@@ -1293,14 +1293,14 @@
   {
    "cat": "app",
    "name": "app hold seats=1.5: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "app",
    "name": "app: two identical hold requests back to back: no 500, app alive, both cleaned",
-   "ok": false,
-   "detail": "h1=-1 h2=-1"
+   "ok": true,
+   "detail": "h1=200 h2=200"
   },
   {
    "cat": "wire",
@@ -1353,20 +1353,20 @@
   {
    "cat": "app",
    "name": "app GET /../../etc/passwd: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=404"
   },
   {
    "cat": "app",
    "name": "app hold user_id ../../../admin: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "app",
    "name": "webhook token in header instead of query: rejected, no 500",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=403"
   },
   {
    "cat": "fuzz",
@@ -1449,8 +1449,8 @@
   {
    "cat": "app",
    "name": "app hold seats=true (JSON bool): no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "abuse",
@@ -1521,8 +1521,8 @@
   {
    "cat": "app",
    "name": "app hold with Content-Type text/plain JSON body: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=400"
   },
   {
    "cat": "wire",
@@ -1599,8 +1599,8 @@
   {
    "cat": "app",
    "name": "app hold with HTML-injection user_id: no 500, app alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=200"
   },
   {
    "cat": "auth",
@@ -1635,8 +1635,8 @@
   {
    "cat": "app",
    "name": "app webhook valid token, empty body: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=400"
   },
   {
    "cat": "app",
@@ -1647,7 +1647,7 @@
   {
    "cat": "app",
    "name": "app 12 rapid holds: no 500, app alive, conserved (holds made=0)",
-   "ok": false,
+   "ok": true,
    "detail": "holds=0"
   },
   {
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 429, 429, 429, 429, 200, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 429, 429, 429, 429, 200, 200, 200, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 429, 429, 429, 429, 200, 429]"
+   "detail": "outs=[200, 200, 429, 429, 429, 429, 200, 200, 200, 429]"
   },
   {
    "cat": "wire",
@@ -1725,8 +1725,8 @@
   {
    "cat": "app",
    "name": "app pay without reservation_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "app",
@@ -1796,9 +1796,9 @@
   },
   {
    "cat": "app",
-   "name": "20 rapid GET /api/seats: no 5xx, app alive (outs sample [-1, -1, -1, -1, -1])",
-   "ok": false,
-   "detail": "outs=[-1, -1, -1, -1, -1, -1, -1, -1]"
+   "name": "20 rapid GET /api/seats: no 5xx, app alive (outs sample [200, 200, 200, 200, 200])",
+   "ok": true,
+   "detail": "outs=[200, 200, 200, 200, 200, 200, 200, 200]"
   },
   {
    "cat": "wire",
@@ -1815,8 +1815,8 @@
   {
    "cat": "app",
    "name": "app pay with empty reservation_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "race",
@@ -1851,8 +1851,8 @@
   {
    "cat": "app",
    "name": "app hold with empty user_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "wire",
@@ -1875,8 +1875,8 @@
   {
    "cat": "app",
    "name": "10 parallel app holds + 10 reads: no 5xx, alive, conserved",
-   "ok": false,
-   "detail": "holds=[-1, -1, -1, -1, -1, -1]"
+   "ok": true,
+   "detail": "holds=[200, 200, 200, 200, 200, 200]"
   },
   {
    "cat": "auth",
@@ -1905,8 +1905,8 @@
   {
    "cat": "app",
    "name": "app book with malformed reservation_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "fuzz",
@@ -1941,8 +1941,8 @@
   {
    "cat": "app",
    "name": "app pay with unknown outcome 'refunded': no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=200"
   },
   {
    "cat": "auth",
@@ -2001,14 +2001,14 @@
   {
    "cat": "app",
    "name": "webhook event null: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "app",
    "name": "app GET /api/deals with 5000-char query: no 500, alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "wire",
@@ -2067,8 +2067,8 @@
   {
    "cat": "app",
    "name": "app hold with seats as string '1': no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
@@ -2097,8 +2097,8 @@
   {
    "cat": "app",
    "name": "app status with empty reservation_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "auth",
@@ -2157,8 +2157,8 @@
   {
    "cat": "app",
    "name": "app status with unknown rid RSVZZZZZZ99: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "auth",
@@ -2211,8 +2211,8 @@
   {
    "cat": "app",
    "name": "app hold with user_id as number: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
@@ -2241,8 +2241,8 @@
   {
    "cat": "app",
    "name": "webhook with empty body: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=400"
   },
   {
    "cat": "auth",
@@ -2283,8 +2283,8 @@
   {
    "cat": "app",
    "name": "webhook token uppercase variant WHSEC-redtest: rejected, no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=403"
   },
   {
    "cat": "wire",
@@ -2301,8 +2301,8 @@
   {
    "cat": "app",
    "name": "app status with rid as number 12345: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "rate",
@@ -2331,8 +2331,8 @@
   {
    "cat": "app",
    "name": "app hold with seats field missing: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=200"
   },
   {
    "cat": "app",
@@ -2361,8 +2361,8 @@
   {
    "cat": "app",
    "name": "app confirm with empty reservation_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "fuzz",
@@ -2433,8 +2433,8 @@
   {
    "cat": "app",
    "name": "app hold with seats=-1: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
@@ -2457,8 +2457,8 @@
   {
    "cat": "app",
    "name": "app confirm with lowercase-prefixed rid: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "auth",
@@ -2493,20 +2493,20 @@
   {
    "cat": "app",
    "name": "app release with empty reservation_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "app",
    "name": "webhook with truncated JSON body: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=400"
   },
   {
    "cat": "app",
    "name": "app hold with seats=10^9: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "wire",
@@ -2565,8 +2565,8 @@
   {
    "cat": "app",
    "name": "app status with SQL-ish rid (' OR 1=1 --): no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "state",
@@ -2595,8 +2595,8 @@
   {
    "cat": "app",
    "name": "app hold with null byte in user_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=200"
   },
   {
    "cat": "state",
@@ -2625,8 +2625,8 @@
   {
    "cat": "app",
    "name": "webhook token with trailing whitespace: 401/403, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=403"
   },
   {
    "cat": "fuzz",
@@ -2637,8 +2637,8 @@
   {
    "cat": "app",
    "name": "app hold with seats as string '1': no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "wire",
@@ -2649,8 +2649,8 @@
   {
    "cat": "app",
    "name": "app release with rid literal 'null': no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "wire",
@@ -2661,8 +2661,8 @@
   {
    "cat": "app",
    "name": "app status with 5000-char rid: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "wire",
@@ -2709,14 +2709,14 @@
   {
    "cat": "app",
    "name": "app confirm without reservation_id key: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "app",
    "name": "webhook with event as number: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "rate",
@@ -2751,8 +2751,8 @@
   {
    "cat": "app",
    "name": "app hold with empty user_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "auth",
@@ -2781,19 +2781,19 @@
   {
    "cat": "app",
    "name": "app status with no query param: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "app",
    "name": "webhook token param repeated (wrong first): 401/403, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=403"
   },
   {
    "cat": "rate",
    "name": "250 rapid GETs on app /: no 5xx, app alive",
-   "ok": false,
+   "ok": true,
    "detail": "500s=0"
   },
   {
@@ -2841,8 +2841,8 @@
   {
    "cat": "app",
    "name": "app hold with non-JSON body: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
@@ -2865,8 +2865,8 @@
   {
    "cat": "app",
    "name": "app hold with duplicate JSON keys: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=200"
   },
   {
    "cat": "state",
@@ -2895,8 +2895,8 @@
   {
    "cat": "app",
    "name": "app hold with seats null: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "wire",
@@ -2919,14 +2919,14 @@
   {
    "cat": "app",
    "name": "app hold with seats 1.5: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
    "name": "webhook with unknown event string: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "race",
@@ -2955,8 +2955,8 @@
   {
    "cat": "app",
    "name": "20 rapid app holds same user: no 500, app alive",
-   "ok": false,
-   "detail": "500s=0 429s=0"
+   "ok": true,
+   "detail": "500s=0 429s=15"
   },
   {
    "cat": "state",
@@ -3003,14 +3003,14 @@
   {
    "cat": "app",
    "name": "app status with reservation_id null: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=405"
   },
   {
    "cat": "app",
    "name": "webhook token in wrong header: 4xx, no 500, alive",
-   "ok": false,
-   "detail": "status=-1"
+   "ok": true,
+   "detail": "status=403"
   },
   {
    "cat": "rate",
@@ -3039,8 +3039,8 @@
   {
    "cat": "app",
    "name": "app hold with user_id null: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "auth",
@@ -3069,8 +3069,8 @@
   {
    "cat": "app",
    "name": "app webhook with empty body (valid token): no 500, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=400"
   },
   {
    "cat": "rate",
@@ -3147,8 +3147,8 @@
   {
    "cat": "app",
    "name": "app GET on POST-only /api/confirm: no 500, alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "app",
@@ -3159,7 +3159,7 @@
   {
    "cat": "app",
    "name": "100 rapid app status calls: no 500, alive",
-   "ok": false,
+   "ok": true,
    "detail": "500s=0"
   },
   {
@@ -3213,8 +3213,8 @@
   {
    "cat": "app",
    "name": "app hold with seats true (bool): no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "wire",
@@ -3237,8 +3237,8 @@
   {
    "cat": "app",
    "name": "webhook with empty event string: no 500, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "race",
@@ -3291,8 +3291,8 @@
   {
    "cat": "app",
    "name": "app hold with empty user_id: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
@@ -3363,14 +3363,14 @@
   {
    "cat": "app",
    "name": "app status with null-byte in rid query: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "app",
    "name": "webhook token in body with wrong query token: 4xx, no 500",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=403"
   },
   {
    "cat": "wire",
@@ -3435,14 +3435,14 @@
   {
    "cat": "app",
    "name": "webhook body with duplicate event keys: no 500, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "app",
    "name": "app hold seats 10x capacity (500): 4xx, no 500, alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "auth",
@@ -3525,14 +3525,14 @@
   {
    "cat": "app",
    "name": "app /api/metrics 50x rapid burst: no 5xx, app alive",
-   "ok": false,
+   "ok": true,
    "detail": "500s=0"
   },
   {
    "cat": "app",
    "name": "webhook reservation_id as JSON number: no 500, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "race",
@@ -3567,8 +3567,8 @@
   {
    "cat": "app",
    "name": "webhook event uppercase PAYMENT_SUCCESS: no 500, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "auth",
@@ -3603,8 +3603,8 @@
   {
    "cat": "app",
    "name": "app status rid with SQL-quote payload: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "fuzz",
@@ -3669,8 +3669,8 @@
   {
    "cat": "app",
    "name": "app hold seats \"abc\": no 500, alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "race",
@@ -3681,8 +3681,8 @@
   {
    "cat": "app",
    "name": "webhook 100KB body with valid token: no 500, no hang, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "wire",
@@ -3723,14 +3723,14 @@
   {
    "cat": "app",
    "name": "app /api/seats with method POST: no 500, alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=405"
   },
   {
    "cat": "app",
    "name": "webhook missing reservation_id: no 500, alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "app",
@@ -3807,8 +3807,8 @@
   {
    "cat": "app",
    "name": "app /api/hold 1MB body: no 500, alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "race",
@@ -3861,8 +3861,8 @@
   {
    "cat": "app",
    "name": "app /api/pay unknown rid: graceful, no 500, alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=404"
   },
   {
    "cat": "wire",
@@ -3879,8 +3879,8 @@
   {
    "cat": "app",
    "name": "app /api/seats?limit=999999: no 500, alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "state",
@@ -4053,14 +4053,14 @@
   {
    "cat": "app",
    "name": "webhook truncated/trailing-comma JSON with valid token: no 5xx, app alive",
-   "ok": false,
-   "detail": "w=-1 w2=-1"
+   "ok": true,
+   "detail": "w=400 w2=400"
   },
   {
    "cat": "app",
    "name": "webhook token via Authorization header only: 401/403, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "app",
@@ -4077,8 +4077,8 @@
   {
    "cat": "app",
    "name": "webhook with 10KB token: 4xx, no 5xx, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "wire",
@@ -4125,14 +4125,14 @@
   {
    "cat": "app",
    "name": "webhook duplicate token in query (both orders): no 5xx, app alive",
-   "ok": false,
-   "detail": "w1=-1 w2=-1"
+   "ok": true,
+   "detail": "w1=403 w2=200"
   },
   {
    "cat": "app",
    "name": "app /api/hold scalar JSON body (plain string): no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
@@ -4227,14 +4227,14 @@
   {
    "cat": "app",
    "name": "app /api/waitlist scalar JSON body: no 500, app alive",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "app",
    "name": "webhook event as JSON array: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=400"
   },
   {
    "cat": "app",
@@ -4287,8 +4287,8 @@
   {
    "cat": "app",
    "name": "webhook valid token, Content-Type text/plain: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=400"
   },
   {
    "cat": "app",
@@ -4317,14 +4317,14 @@
   {
    "cat": "app",
    "name": "webhook event field as number: no 500, app alive",
-   "ok": false,
-   "detail": "w=-1"
+   "ok": true,
+   "detail": "w=200"
   },
   {
    "cat": "app",
    "name": "app /api/waitlist seats as JSON array: no 500, graceful",
-   "ok": false,
-   "detail": "p=-1"
+   "ok": true,
+   "detail": "p=400"
   },
   {
    "cat": "auth",
@@ -4389,20 +4389,20 @@
   {
    "cat": "app",
    "name": "app /api/hold seats \"1.5\": no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "app",
    "name": "app /api/pay user_id null: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "webhook",
    "name": "webhook query token percent-encoded %77hsec: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "state",
@@ -4443,32 +4443,32 @@
   {
    "cat": "app",
    "name": "app /api/pay reservation_id as JSON number: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "app",
    "name": "app /api/hold seats huge string: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "webhook",
    "name": "webhook Content-Type application/xml valid token: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "webhook",
    "name": "webhook ?token= empty: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "webhook",
    "name": "webhook event field null: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -4485,14 +4485,14 @@
   {
    "cat": "app",
    "name": "app /board huge offset: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "app",
    "name": "app /api/deals with another user's user_id (IDOR probe): no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "auth",
@@ -4515,14 +4515,14 @@
   {
    "cat": "app",
    "name": "app /api/pay outcome \"pending\": no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app /api/hold seats -1: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "fuzz",
@@ -4533,8 +4533,8 @@
   {
    "cat": "webhook",
    "name": "webhook event as empty string: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "race",
@@ -4545,8 +4545,8 @@
   {
    "cat": "app",
    "name": "app /api/hold duplicate seats JSON keys: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "fuzz",
@@ -4575,20 +4575,20 @@
   {
    "cat": "app",
    "name": "app /api/hold user_id with tab char: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app /api/pay reservation_id as JSON object: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "webhook",
    "name": "webhook token in query AND Authorization header: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "race",
@@ -4611,32 +4611,32 @@
   {
    "cat": "app",
    "name": "app /api/hold empty body (0 bytes): no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "app",
    "name": "app /api/pay user_id boolean true: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "webhook",
    "name": "webhook token base64-encoded: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "app",
    "name": "app /api/pay outcome empty string: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app /api/pay outcome boolean true: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "state",
@@ -4659,14 +4659,14 @@
   {
    "cat": "app",
    "name": "app /api/board limit as string: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "app",
    "name": "app /api/hold seats \"1e1\": no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "state",
@@ -4677,8 +4677,8 @@
   {
    "cat": "app",
    "name": "app /api/pay reservation_id whitespace-padded: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "fuzz",
@@ -4719,8 +4719,8 @@
   {
    "cat": "app",
    "name": "app /api/pay with unexpected seats field: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "fuzz",
@@ -4737,14 +4737,14 @@
   {
    "cat": "webhook",
    "name": "webhook event as JSON number: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app /api/pay user_id as JSON array: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "fuzz",
@@ -4761,8 +4761,8 @@
   {
    "cat": "webhook",
    "name": "webhook duplicate event+rid keys: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "fuzz",
@@ -4785,8 +4785,8 @@
   {
    "cat": "app",
    "name": "app /api/hold seats as JSON object: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "state",
@@ -4797,14 +4797,14 @@
   {
    "cat": "app",
    "name": "app /api/pay duplicate reservation_id keys: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "webhook",
    "name": "webhook token with trailing newline: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=403"
   },
   {
    "cat": "race",
@@ -4827,8 +4827,8 @@
   {
    "cat": "app",
    "name": "app /api/board negative limit: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "fuzz",
@@ -4839,14 +4839,14 @@
   {
    "cat": "app",
    "name": "app /api/pay outcome float 1.5: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app POST /api/deals method confusion: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=405"
   },
   {
    "cat": "race",
@@ -4887,8 +4887,8 @@
   {
    "cat": "webhook",
    "name": "webhook reservation_id whitespace-padded: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "race",
@@ -4905,8 +4905,8 @@
   {
    "cat": "app",
    "name": "app /api/hold user_id float 1.5: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "fuzz",
@@ -4941,38 +4941,38 @@
   {
    "cat": "webhook",
    "name": "webhook reservation_id as JSON unicode escapes: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app /api/hold user_id as JSON array: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "app",
    "name": "app /api/pay outcome whitespace-padded: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=200"
   },
   {
    "cat": "app",
    "name": "app /api/board limit float 1.5: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "app",
    "name": "app /api/board limit boolean true: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "app",
    "name": "app POST /api/deals duplicate title keys: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=405"
   },
   {
    "cat": "fuzz",
@@ -5001,8 +5001,8 @@
   {
    "cat": "app",
    "name": "app /api/hold seats as string \"02\": no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=400"
   },
   {
    "cat": "state",
@@ -5013,14 +5013,14 @@
   {
    "cat": "app",
    "name": "app POST /api/deals title whitespace-only: no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=405"
   },
   {
    "cat": "app",
    "name": "app /api/board limit=100000 (huge): no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "state",
@@ -5031,8 +5031,8 @@
   {
    "cat": "app",
    "name": "app /api/board limit=1e9 (scientific): no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=404"
   },
   {
    "cat": "fuzz",
@@ -5043,8 +5043,8 @@
   {
    "cat": "app",
    "name": "app POST /api/deals with seats as string \"1\": no 500, app alive",
-   "ok": false,
-   "detail": "st=-1"
+   "ok": true,
+   "detail": "st=405"
   },
   {
    "cat": "state",

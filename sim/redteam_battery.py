@@ -159,9 +159,12 @@ def retry_after():
     got429, hdrs = False, []
     for i in range(40):  # burst /reserve as one user until the limiter trips (works even after sellout)
         body = json.dumps({"user_id": "rt-burst", "idempotency_key": "kh%s" % uuid.uuid4().hex[:8], "seats": 1}).encode()
-        c = http.client.HTTPConnection("127.0.0.1", ER, timeout=10)
-        c.request("POST", "/reserve", body=body, headers=sign(KEY, "POST", "/reserve", body))
-        r = c.getresponse(); r.read(); hdrs = r.getheaders(); st = r.status; c.close()
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", ER, timeout=10)
+            c.request("POST", "/reserve", body=body, headers=sign(KEY, "POST", "/reserve", body))
+            r = c.getresponse(); r.read(); hdrs = r.getheaders(); st = r.status; c.close()
+        except Exception:
+            st = -1
         if st == 429:
             got429 = True; break
     ok = got429 and any(k.lower() == "retry-after" for k, _ in hdrs)
