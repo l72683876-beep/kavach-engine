@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "eq1",
+   "pass": true,
+   "detail": "reserve:GET=405,reserve:HEAD=405,reserve:OPTIONS=405,reserve:DELETE=405,confirm:GET=405,confirm:HEAD=405,confirm:OPTIONS=405,confirm:DELETE=405,release:GET=405,release:HEAD=405,release:OPTIONS=405,release:DELETE=405,transfer:GET=405,transfer:HEAD=405,transfer:OPTIONS=405,transfer:DELETE=405,conserved=True"
+  },
+  {
+   "name": "eq2",
+   "pass": true,
+   "detail": "cl-long=noresp,cl-short=HTTP/1.1 401 U,conserved=True"
+  },
+  {
+   "name": "eq3",
+   "pass": true,
+   "detail": "/RESERVE=404,/Reserve=404,/CONFIRM=404,/Transfer=404,/RELEASE=404,replay-case=404"
+  },
+  {
+   "name": "eq4",
+   "pass": true,
+   "detail": "dupauth=HTTP/1.1 400 B,conserved=True"
+  },
+  {
+   "name": "eq5",
+   "pass": true,
+   "detail": "[1]=400,true=400,\"1\"=400,1.5=400,1=400,1=400,1=400,conserved=True"
+  },
+  {
+   "name": "eq6",
+   "pass": true,
+   "detail": "?x=1=200,?free=999&admin=1=200,;a=1=404,?x=%00=200,%20=404,?x=1#frag=200,conserved=True"
+  },
+  {
+   "name": "eq11",
+   "pass": true,
+   "detail": "just-out=401,hour-ahead=401,past-out=401,negative=401"
+  },
+  {
+   "name": "eq10",
+   "pass": true,
+   "detail": "reserve=200,waitlist-sametkey=409/seats_available,released=200,conserved=True"
+  },
+  {
+   "name": "eq12",
+   "pass": true,
+   "detail": "letters=400/bad_request,float=409/seats_available,nouser=400/bad_request,hugekey=409/seats_available,zero=400/bad_request,conserved=True"
+  },
+  {
+   "name": "eq7",
+   "pass": true,
+   "detail": "held=True,confirm=200/BK00000001,self=200/BK00000001,xfer=200/confirmed,oldowner=403,403,409,conserved=True,heldxfer=409/held,expired=409/held"
+  },
+  {
+   "name": "eq8",
+   "pass": true,
+   "detail": "notoken=403,wrongtoken=403,badjson=400,big=200"
+  },
+  {
+   "name": "eq9",
+   "pass": true,
+   "detail": "filled=10,state={\"free\": 0, \"held\": 10, \"sold\": 0, \"total\": 10},joins=200/queued,200/queued,200/queued,full-state={\"free\": 0, \"held\": 10, \"sold\": 0, \"total\": 10},released=200,after-state={\"free\": 0, \"held\": 10, \"sold\": 0, \"total\": 10},after2={\"free\": 0, \"held\": 10, \"sold\": 0, \"total\": 10},w0=200/0,w1=200/1,w2=200/0,left=1"
+  }
+ ]
+}
