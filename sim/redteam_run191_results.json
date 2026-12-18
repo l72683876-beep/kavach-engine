@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "eo1",
+   "pass": true,
+   "detail": "none=200,text/plain=200,application/=200,application/=200,multipart/fo=200,APPLICATION/=429,conserved=True"
+  },
+  {
+   "name": "eo2",
+   "pass": true,
+   "detail": "gz-sigplain=401,gz-siggz=400,br-lie=200,multipart-body=401,empty=400,nul-body=200,conserved=True"
+  },
+  {
+   "name": "eo3",
+   "pass": true,
+   "detail": "in=401 out=401,rid-xbody=401,replay=200/401,conserved=True"
+  },
+  {
+   "name": "eo4",
+   "pass": true,
+   "detail": "doublespace=401,lowercase=401,tab=401,padded=401,nul=400,100KB=401,conserved=True"
+  },
+  {
+   "name": "eo5",
+   "pass": true,
+   "detail": "0=200,1=200,2=200,3=200,4=200,5=200,6=200,7=200,conserved=True"
+  },
+  {
+   "name": "eo9",
+   "pass": true,
+   "detail": "1000params=200,64KBq=200,120hdr=200,conserved=True"
+  },
+  {
+   "name": "eo10",
+   "pass": true,
+   "detail": "same-idem rids=1,distinct: held=5 429=45,conserved=True"
+  },
+  {
+   "name": "eo8",
+   "pass": true,
+   "detail": "/waitlist/list/testk=404,/waitlist/list/testk=404,/waitlist/list/other=404,3000uid=404"
+  },
+  {
+   "name": "eo12",
+   "pass": true,
+   "detail": "fwd-spoof=403,unauth=403,snap=404,state=404,conserved=True"
+  },
+  {
+   "name": "eo6",
+   "pass": true,
+   "detail": "granted=1 seats_won=2,conserved=True"
+  },
+  {
+   "name": "eo11",
+   "pass": true,
+   "detail": "booking_ids=['BK00000001', 'BK00000001', 'BK00000001', 'BK00000001', 'BK00000001'],pay-after=200,pay-released=409"
+  },
+  {
+   "name": "eo7",
+   "pass": true,
+   "detail": "waitlist_f=200,dup=200,unknown_ev=200,dup=200,waitlist_f=200,dup=200,home=200"
+  }
+ ]
+}
