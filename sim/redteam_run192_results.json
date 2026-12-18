@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "ep1",
+   "pass": true,
+   "detail": "host=200,xfh=401,duphost=HTTP/1.1 400 Bad R,absuri=HTTP/1.1 401 Unautho,conserved=True"
+  },
+  {
+   "name": "ep2",
+   "pass": true,
+   "detail": "prefix=401,upper=401,empty=401,garbage=401,emptyrid=401,plusts=401,negts=401,floatts=401,lead0=401,conserved=True"
+  },
+  {
+   "name": "ep4",
+   "pass": true,
+   "detail": "str2=400,float=400,true=400,list=400,obj=400,neg=400,zero=400,huge=400,null=400,free=29,conserved=True"
+  },
+  {
+   "name": "ep10",
+   "pass": true,
+   "detail": "normal-during-slow=200 in 0.00s,conserved=True"
+  },
+  {
+   "name": "ep12",
+   "pass": true,
+   "detail": "crlf=200 injected=False,lf=200,conserved=True"
+  },
+  {
+   "name": "ep6",
+   "pass": true,
+   "detail": "a=True b=False,xtenant=200,conserved=True"
+  },
+  {
+   "name": "ep11",
+   "pass": true,
+   "detail": "join1=409,join2=409 wid_same=False,seats0=400,seats-1=400,seats999=400,conserved=True"
+  },
+  {
+   "name": "ep3",
+   "pass": true,
+   "detail": "base: held=15 429=25,xff-rot: held=0/30,conserved=True"
+  },
+  {
+   "name": "ep5",
+   "pass": true,
+   "detail": "held=10,11th=200/sold_out,sold=10,reconfirm=200/BK00000001,conserved=True"
+  },
+  {
+   "name": "ep7",
+   "pass": true,
+   "detail": "hold=True,wins=1 statuses=[409, 400, 200],confirm=409 transfer=400,conserved=True"
+  },
+  {
+   "name": "ep9",
+   "pass": true,
+   "detail": "neg=400,zero=400,nouser=400,bigkey=200,same-key rids=1,conserved=True"
+  },
+  {
+   "name": "ep8",
+   "pass": true,
+   "detail": "codes={200: 20},home=200,engine-conserved=True"
+  }
+ ]
+}
