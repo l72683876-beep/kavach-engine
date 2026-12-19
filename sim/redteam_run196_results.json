@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "et1",
+   "pass": true,
+   "detail": "first=200/RSV00000001,replay=401/None"
+  },
+  {
+   "name": "et3",
+   "pass": true,
+   "detail": "zero=400,neg=400,negbig=400"
+  },
+  {
+   "name": "et5",
+   "pass": true,
+   "detail": "GET:/reserve=405,GET:/confirm=405,GET:/release=405,DELETE:/seats=405,POST:/seats=200"
+  },
+  {
+   "name": "et6",
+   "pass": true,
+   "detail": "page=200,sort=200,filter=200,big=200"
+  },
+  {
+   "name": "et8",
+   "pass": true,
+   "detail": "zero=404,big=404,nonnum=404,junk=404,rsv0=404"
+  },
+  {
+   "name": "et12",
+   "pass": true,
+   "detail": "utf8=200,nulls=200,long=200,newline=200"
+  },
+  {
+   "name": "et4",
+   "pass": true,
+   "detail": "held=True,confirm-wronguser=403/forbidden,release-wronguser=400/bad_request,confirm-owner=200/confirmed"
+  },
+  {
+   "name": "et9",
+   "pass": true,
+   "detail": "zero=400,neg=400,float=400,string=400,huge=400,null=400"
+  },
+  {
+   "name": "et2",
+   "pass": true,
+   "detail": "held=True,wrong=403,missing=403,empty=403,valid=200/True"
+  },
+  {
+   "name": "et11",
+   "pass": true,
+   "detail": "held=True,wh1=200,wh2=200,sold=0,appstate={'offset': 0, 'states': '00000000000000000000000000000000000000000000000000'}"
+  },
+  {
+   "name": "et7",
+   "pass": true,
+   "detail": "429=True codes5xx=False granted=5,state={'free': 10, 'held': 5, 'sold': 0, 'total': 15},after=200"
+  },
+  {
+   "name": "et10",
+   "pass": true,
+   "detail": "filled=2,mid={'free': 2, 'held': 8, 'sold': 0, 'total': 10},races=20 wins=1,end={'free': 0, 'held': 10, 'sold': 0, 'total': 10}"
+  }
+ ]
+}
