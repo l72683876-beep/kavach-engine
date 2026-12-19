@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "es1",
+   "pass": true,
+   "detail": "first=200/RSV00000001,seats2=409/idempotency_conflict,user2=409/idempotency_conflict,replay=200/RSV00000001"
+  },
+  {
+   "name": "es2",
+   "pass": true,
+   "detail": "codes=200,200,200,200,200,429,rids=1,held=1"
+  },
+  {
+   "name": "es3",
+   "pass": true,
+   "detail": "flip=401,trunc=401,upper=200,empty=401,wrongsecret=401"
+  },
+  {
+   "name": "es4",
+   "pass": true,
+   "detail": "empty=401,nospace=401,doublespace=401,scheme=401,none=401"
+  },
+  {
+   "name": "es5",
+   "pass": true,
+   "detail": "big=400,deep=400,alive=200"
+  },
+  {
+   "name": "es6",
+   "pass": true,
+   "detail": "extras=400/bad_request"
+  },
+  {
+   "name": "es10",
+   "pass": true,
+   "detail": "http10=HTTP/1.0 200 O,alive=200"
+  },
+  {
+   "name": "es12",
+   "pass": true,
+   "detail": "base_sold=0,held=True,release1=200,release2=200,confirm-after-release=409/released,rid2=RSV00000006,confirm2=200/confirmed,release-after-confirm=409,conserved=True"
+  },
+  {
+   "name": "es7",
+   "pass": true,
+   "detail": "held1=True,confirm4s=200,held2=True,confirm5.6s=409/expired,conserved=True"
+  },
+  {
+   "name": "es8",
+   "pass": true,
+   "detail": "filled=27,5=400,100=400,True=400"
+  },
+  {
+   "name": "es9",
+   "pass": true,
+   "detail": "/status=400:25,/metrics=200:873,/metrics/prometheus=200:200,/monitor=200:232,leaks=none"
+  },
+  {
+   "name": "es11",
+   "pass": true,
+   "detail": "appstate=200,engine=200 same=True,appmetrics=200"
+  }
+ ]
+}
