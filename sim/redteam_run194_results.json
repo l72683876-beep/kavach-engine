@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "er1",
+   "pass": true,
+   "detail": "t1=True,t2=200/RSV00000002,confirm=404,release=404,transfer=404,t1confirm=200,conserved=True"
+  },
+  {
+   "name": "er2",
+   "pass": true,
+   "detail": "//reserve=307,/./reserve=307,/reserve/=404,/reserve/../reserve=307,/%2e/reserve=404,/reserve%2f=404,/RESERVE/../reserve=307,conserved=True"
+  },
+  {
+   "name": "er3",
+   "pass": true,
+   "detail": "garbage=HTTP/1.1 400,bare-get=HTTP/1.1 400,http09=HTTP/1.1 400,lower-method=HTTP/1.1 405,bad-version=HTTP/1.1 505,alive=200"
+  },
+  {
+   "name": "er4",
+   "pass": true,
+   "detail": "dupCL=HTTP/1.1 400,clTE=noresp"
+  },
+  {
+   "name": "er5",
+   "pass": true,
+   "detail": "neg=400/bad_request,negbig=400/bad_request,zero=400/bad_request,huge=400/bad_request,maxint=400/bad_request,overflow=400/bad_request,conserved=True"
+  },
+  {
+   "name": "er6",
+   "pass": true,
+   "detail": "c:booking-id=404,r:booking-id=404,c:empty=404,r:empty=404,c:path=404,r:path=404,c:nul=404,r:nul=404,c:huge=404,r:huge=404,c:nonexistent=404,r:nonexistent=404,conserved=True"
+  },
+  {
+   "name": "er9",
+   "pass": true,
+   "detail": "nosig=401,lower=200,upperbearer=401,conserved=True"
+  },
+  {
+   "name": "er10",
+   "pass": true,
+   "detail": "letters=401,empty=401,float=401,plus=401,space=401,huge=401"
+  },
+  {
+   "name": "er11",
+   "pass": true,
+   "detail": "exact128=200,len129=401,empty=401,nul=400,conserved=True"
+  },
+  {
+   "name": "er12",
+   "pass": true,
+   "detail": "nonexistent=404,noid=404,refund=200,hold=200,expired-pay=409/expired,strseats=400,conserved=True"
+  },
+  {
+   "name": "er7",
+   "pass": true,
+   "detail": "held=True,codes=200,200,200,200,200,200,200,200,state={\"free\": 7, \"held\": 0, \"sold\": 1, \"total\": 8},final=confirmed,conserved=True"
+  },
+  {
+   "name": "er8",
+   "pass": true,
+   "detail": "base_sold=1,held=True,codes=200,200,200,403,403,403,403,403,state={\"free\": 6, \"held\": 0, \"sold\": 2, \"total\": 8},conserved=True"
+  }
+ ]
+}
