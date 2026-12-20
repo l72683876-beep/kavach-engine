@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "eu1",
+   "pass": true,
+   "detail": "held=True,codes=200,confirmed200=20,sold=1"
+  },
+  {
+   "name": "eu2",
+   "pass": true,
+   "detail": "held=True,codes=200,held_before=0 held_after=0"
+  },
+  {
+   "name": "eu3",
+   "pass": true,
+   "detail": "t1=RSV00000003 t2=RSV00000004,t2-confirm-t1rid=404,t1-confirm=200,sold=2"
+  },
+  {
+   "name": "eu4",
+   "pass": true,
+   "detail": "held=True,A-confirm=200,A->B=200,A-confirm-after=403,B->C=200,eu4A-confirm=403,eu4A-transfer=403,eu4B-confirm=403,eu4B-transfer=403,C-confirm=200,sold=3"
+  },
+  {
+   "name": "eu7",
+   "pass": true,
+   "detail": "held=True,confirm=200,transfer-nouser=400,transfer-wronguser=403,transfer-confirmed=200/eu7other,old-confirm=403,sold=4"
+  },
+  {
+   "name": "eu8",
+   "pass": true,
+   "detail": "held=True,t2-read-t1rid=404/not_found,t1-read-own=200/held,no-id=400"
+  },
+  {
+   "name": "eu10",
+   "pass": true,
+   "detail": "none=200,plain=200,charset=200,weird=200,xml=200"
+  },
+  {
+   "name": "eu11",
+   "pass": true,
+   "detail": "slash=404,dbl=307,pct=200,upper=404,free=25"
+  },
+  {
+   "name": "eu12",
+   "pass": true,
+   "detail": "fills=RSV00000001/RSV00000002,over=200/sold_out,even1=200,release=200,refill=RSV00000003"
+  },
+  {
+   "name": "eu5",
+   "pass": true,
+   "detail": "free-join=409/seats_available,filled=25,queued=200/WL00000001,rejoin-same-key=200,cancel=200/cancelled,cancel-again=404,list-after-cancel=200 entries=0"
+  },
+  {
+   "name": "eu6",
+   "pass": true,
+   "detail": "held=True,codes=200,sold=1 free=9"
+  },
+  {
+   "name": "eu9",
+   "pass": true,
+   "detail": "held=RSV00000001,codes=200,sold_delta=1"
+  }
+ ]
+}
