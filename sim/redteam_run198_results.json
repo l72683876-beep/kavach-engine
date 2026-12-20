@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "ev11",
+   "pass": true,
+   "detail": "state0=200,held=RSV00000001,held-state=200 held-engine=1,pay=200/True,sold-engine=1"
+  },
+  {
+   "name": "ev1",
+   "pass": true,
+   "detail": "held=True,codes=200,409,sold=1 held=0"
+  },
+  {
+   "name": "ev2",
+   "pass": true,
+   "detail": "held=True,confirm-after-expiry=409/expired,after-expiry free=4 held=0,re-grant=RSV00000002,re-confirm=200,sold=1"
+  },
+  {
+   "name": "ev3",
+   "pass": true,
+   "detail": "held=True,empty-to=400,self-transfer=200/ev3,sold=2"
+  },
+  {
+   "name": "ev4",
+   "pass": true,
+   "detail": "reserve=200/RSV00000003,confirm-with-same-key=400,sold=2 held=1,reserve-replay=200/RSV00000003,after-replay held=1"
+  },
+  {
+   "name": "ev5",
+   "pass": true,
+   "detail": "held3=True,release-with-seats-field=400/bad_request,held_after=4"
+  },
+  {
+   "name": "ev7",
+   "pass": true,
+   "detail": "lowercase-headers=200,lowercase-tampered=401"
+  },
+  {
+   "name": "ev8",
+   "pass": true,
+   "detail": "plus300=200,plus301=401,minus300=200,minus301=401,ok"
+  },
+  {
+   "name": "ev9",
+   "pass": true,
+   "detail": "held=True,other-instance-read=200/confirmed,foreign-user-on-local-rid=403,emp_sold=2,ev2_held=1"
+  },
+  {
+   "name": "ev10",
+   "pass": true,
+   "detail": "filled=49,codes=200,positions=1,2,3,4,5,6,7,8,9,10"
+  },
+  {
+   "name": "ev12",
+   "pass": true,
+   "detail": "fills=RSV00000001/RSV00000002,third3=200/sold_out,exact-2=200,release=200,refill3=RSV00000004"
+  },
+  {
+   "name": "ev6",
+   "pass": true,
+   "detail": "bad_snapshots=0"
+  }
+ ]
+}
