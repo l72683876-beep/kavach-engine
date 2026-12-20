@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "ew3",
+   "pass": true,
+   "detail": "dup-keys=200/[1],granted_seats=[1],held=1"
+  },
+  {
+   "name": "ew4",
+   "pass": true,
+   "detail": "unicode-key-hold=RSV00000002,replay=RSV00000002 same=True,confirm=200"
+  },
+  {
+   "name": "ew10",
+   "pass": true,
+   "detail": "held=True,padded-confirm=403/forbidden,exact-confirm=200,sold=2"
+  },
+  {
+   "name": "ew9",
+   "pass": true,
+   "detail": "nosprefix=200,double-space=401,lowercase-scheme=401,trailing=401,tab-inside=401,other-key=401"
+  },
+  {
+   "name": "ew8",
+   "pass": true,
+   "detail": "float=400,string=400,bool=400,null=400,missing=400"
+  },
+  {
+   "name": "ew1",
+   "pass": true,
+   "detail": "held=RSV00000001,engine-release=200,app-pay-after-release=409/released,sold=0 held=0"
+  },
+  {
+   "name": "ew2",
+   "pass": true,
+   "detail": "get=404,junk=400,empty=400,json=200,form=400"
+  },
+  {
+   "name": "ew11",
+   "pass": true,
+   "detail": "read-codes=200,post-after-burst=200"
+  },
+  {
+   "name": "ew5",
+   "pass": true,
+   "detail": "held=True,codes=200,403,409,sold=3 held=0"
+  },
+  {
+   "name": "ew6",
+   "pass": true,
+   "detail": "held=True,transfer=200,codes=200,confirmed200=20,sold_delta=1"
+  },
+  {
+   "name": "ew12",
+   "pass": true,
+   "detail": "held=RSV00000002,wrong-user-pay=403/forbidden,held_still=1,right-user-pay=200,sold=1"
+  },
+  {
+   "name": "ew7",
+   "pass": true,
+   "detail": "zero=400,one=200,two=200,three=200,four=200,five=400,neg=400,bool=200"
+  }
+ ]
+}
