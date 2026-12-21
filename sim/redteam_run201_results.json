@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "ey_f",
+   "pass": true,
+   "detail": "no-user=400,null-user=400,no-idem=400,null-idem=400,empty-all=400,held=0"
+  },
+  {
+   "name": "ey_i",
+   "pass": true,
+   "detail": "comma=401,double=401,empty-bearer=401,bearer-lower=401,held=0"
+  },
+  {
+   "name": "ey_b",
+   "pass": true,
+   "detail": "uri-mismatch=401,held=0"
+  },
+  {
+   "name": "ey_h",
+   "pass": true,
+   "detail": "rid-crlf=-1,ts-newline=400,sig-space=401,rid-128null=400,held=0"
+  },
+  {
+   "name": "ey_c",
+   "pass": true,
+   "detail": "first=200 second=401,held=1"
+  },
+  {
+   "name": "ey_a",
+   "pass": true,
+   "detail": "none=200,html=200,garbage=200,star=200"
+  },
+  {
+   "name": "ey_d",
+   "pass": true,
+   "detail": "held=RSV00000002,otherkey-confirm=404,sold=0 held=1,owner-confirm=200,sold2=1"
+  },
+  {
+   "name": "ey_l",
+   "pass": true,
+   "detail": "get-noparam=400,cancel-noid=404,cancel-bogus=404"
+  },
+  {
+   "name": "ey_k",
+   "pass": true,
+   "detail": "hold-no-user=400,held=RSV00000001,pay-no-rid=404,held_after=1,pay-ok=200,sold=1"
+  },
+  {
+   "name": "ey_g",
+   "pass": true,
+   "detail": "oversize=400,held=0,after=200"
+  },
+  {
+   "name": "ey_j",
+   "pass": true,
+   "detail": "codes={200: 5, 429: 195},held=5"
+  },
+  {
+   "name": "ey_e",
+   "pass": true,
+   "detail": "held=RSV00000005,free=0,taker=200,old-confirm=409,held=1"
+  }
+ ]
+}
