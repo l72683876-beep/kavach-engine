@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "ex_a",
+   "pass": true,
+   "detail": "none=200,text-plain=200,charset=200,multipart=200,held=0"
+  },
+  {
+   "name": "ex_b",
+   "pass": true,
+   "detail": "junk=200,granted=[2],rel=200,seats999=200,granted=[3],rel=200,both=200,granted=[4],rel=200"
+  },
+  {
+   "name": "ex_c",
+   "pass": true,
+   "detail": "slash=404,case=404,traverse=404,seats-slash=404"
+  },
+  {
+   "name": "ex_d",
+   "pass": true,
+   "detail": "head-seats=200,head-reserve=405,opt-reserve=405,opt-seats=405,head-wl=405"
+  },
+  {
+   "name": "ex_e",
+   "pass": true,
+   "detail": "held=RSV00000005,otherkey-rel=404,held_after=1,owner-rel=200,held_final=0"
+  },
+  {
+   "name": "ex_f",
+   "pass": true,
+   "detail": "grant=[7, 8],tampered=400,clean-confirm=200,sold=2"
+  },
+  {
+   "name": "ex_g",
+   "pass": true,
+   "detail": "chunked=200/RSV00000,held=0"
+  },
+  {
+   "name": "ex_h",
+   "pass": true,
+   "detail": "reserve=200,confirm=200,sold=3(+1)"
+  },
+  {
+   "name": "ex_i",
+   "pass": true,
+   "detail": "first=200/[13, 14],second=400/None,held=2"
+  },
+  {
+   "name": "ex_j",
+   "pass": true,
+   "detail": "held=RSV00000011,arr=400,nested=400,bool=400,clean-rel=200"
+  },
+  {
+   "name": "ex_k",
+   "pass": true,
+   "detail": "five=400,neg=400,zero=400,float=400,str=400,valid=409/None,get=200/n=0"
+  },
+  {
+   "name": "ex_l",
+   "pass": true,
+   "detail": "replay1=200 replay2=200,sold=0 held=0"
+  }
+ ]
+}
