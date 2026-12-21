@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "ez_h",
+   "pass": true,
+   "detail": "array=400,float-str=400,bool=400,obj=400"
+  },
+  {
+   "name": "ez_j",
+   "pass": true,
+   "detail": "trailing-space=401,upper=401,swapped=401,prefix=401"
+  },
+  {
+   "name": "ez_a",
+   "pass": true,
+   "detail": "tamper=401,held=0"
+  },
+  {
+   "name": "ez_c",
+   "pass": true,
+   "detail": "leading-zero=401,float=401,offset=401,neg=401"
+  },
+  {
+   "name": "ez_b",
+   "pass": true,
+   "detail": "method-swap=401"
+  },
+  {
+   "name": "ez_l",
+   "pass": true,
+   "detail": "held=RSV00000001,wrongcase=403,exact=200,sold=1"
+  },
+  {
+   "name": "ez_d",
+   "pass": true,
+   "detail": "reserve=200,confirm-reused-rid=401,sold=+0"
+  },
+  {
+   "name": "ez_e",
+   "pass": true,
+   "detail": "403/None,codes={200: 1, 403: 15}"
+  },
+  {
+   "name": "ez_f",
+   "pass": true,
+   "detail": "sold=4 held=1 free=0,join=200,release-held=200,get=200/n=0,held2=1 sold2=4,rejoin=200"
+  },
+  {
+   "name": "ez_g",
+   "pass": true,
+   "detail": "held=RSV00000001,codes={200: 10},sold=1"
+  },
+  {
+   "name": "ez_k",
+   "pass": true,
+   "detail": "clean=200,junk=200,long=200,burst={200}"
+  },
+  {
+   "name": "ez_i",
+   "pass": true,
+   "detail": "codes={200: 5, 429: 245},held=5"
+  }
+ ]
+}
