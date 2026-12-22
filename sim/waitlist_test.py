@@ -75,7 +75,7 @@ check("second entry sees position 2", st == 200 and d.get("entries") and d["entr
 # 5: release frees a seat, the FRONT of the line gets it automatically
 rel_id = next(iter(reserves))
 rel_user = reserves[rel_id][0]
-st, d = request("POST", "/release", {"reservation_id": rel_id})
+st, d = request("POST", "/release", {"reservation_id": rel_id, "user_id": rel_user})
 check("release ok", st == 200 and d.get("status") == "released", f"{st} {d}")
 time.sleep(1.0)
 st, d = request("GET", "/waitlist?user_id=u_w1")
@@ -109,9 +109,9 @@ for rid_, (u, _) in reserves.items():
         held_list.append(rid_)
 if held_list == [] and match:
     held_list = [match[0]["reservation_id"]]
-st, d = request("POST", "/release", {"reservation_id": held_list[0]})  # -> w2
+st, d = request("POST", "/release", {"reservation_id": held_list[0], "user_id": reserves.get(held_list[0], ("u_w1",))[0]})  # -> w2
 time.sleep(0.5)
-st, d = request("POST", "/release", {"reservation_id": held_list[1]})  # -> w4
+st, d = request("POST", "/release", {"reservation_id": held_list[1], "user_id": reserves.get(held_list[1], ("u_w1",))[0]})  # -> w4
 time.sleep(1.5)
 with lock:
     hooks = [h for h in received if h.get("event") == "waitlist_fulfilled"]

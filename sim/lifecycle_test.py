@@ -64,7 +64,7 @@ check("re-confirm returns the same booking", st == 200 and d.get("booking_id") =
 # 7: reserve then release frees the seats again
 st, d = request("POST", "/reserve", {"user_id": "amit", "idempotency_key": "r2", "seats": 3})
 rid2 = d.get("reservation_id", "")
-st, d = request("POST", "/release", {"reservation_id": rid2})
+st, d = request("POST", "/release", {"reservation_id": rid2, "user_id": "amit"})
 check("release returns released", st == 200 and d.get("status") == "released", f"{st} {d}")
 seats3 = request("GET", "/seats")[1]
 check("release returns seats to the free pool", seats3["free"] == seats1["free"], f"{seats1} -> {seats3}")

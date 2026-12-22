@@ -137,7 +137,7 @@ check("waitlist entry survived", wl_after == wl_before, f"{wl_before} -> {wl_aft
 # keep running: a second snapshot cycle on restored state must also be clean.
 # Release the mid hold first so the bookings have room, which also proves a
 # released hold survives snapshot + crash.
-st, rel = req("POST", "/release", {"reservation_id": mid_rid})
+st, rel = req("POST", "/release", {"reservation_id": mid_rid, "user_id": "mid"})
 check("released post-snapshot hold", st == 200 and rel.get("status") == "released", (st, rel))
 st, seats_b = req("GET", "/seats")
 free_before = seats_b.get("free", 0)

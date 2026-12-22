@@ -146,17 +146,21 @@ for _ in range(5):
     time.sleep(0.5)
 check("holds restored after mid-burst kill", seats["held"] >= len(holds), f"held={seats['held']} acked={len(holds)}")
 missing = []
+# concurrent: the scan must finish inside the hold TTL, serially it cannot.
+# An acked hold SURVIVED the kill when its state is known after restart:
+# "held", or "expired" once its TTL ran out during restart + scan (the
+# engine recovers it, then expires it and returns the seats; both events
+# are in the holds WAL). Only an unknown/404 hold is a durability loss.
 def probe(key_rid):
     key, rid = key_rid
     st, d = req("GET", f"/reservation?id={rid}")
     if st == 0:  # transient connection error under load: retry once before calling it lost
         time.sleep(0.3)
         st, d = req("GET", f"/reservation?id={rid}")
-    return key if (st != 200 or d.get("status") != "held") else None
-# concurrent: the scan must finish inside the hold TTL, serially it cannot
+    return key if (st != 200 or d.get("status") not in ("held", "expired")) else None
 with ThreadPoolExecutor(20) as ex:
     missing = [k for k in ex.map(probe, holds.items()) if k]
-check("every acked hold survived the kill", not missing, f"missing={missing[:3]} n={len(missing)}")
+check("every acked hold survived the kill (held or expired after recovery)", not missing, f"missing={missing[:3]} n={len(missing)}")
 if missing:
     with open("engine/missing_holds.json", "w") as f:
         json.dump(missing, f)
