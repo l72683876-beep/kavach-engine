@@ -139,8 +139,8 @@ func TestMultiSKUConfirmReleasePerSKU(t *testing.T) {
 	// release path
 	mux := http.NewServeMux()
 	mux.HandleFunc("/release", e.handleRelease)
-	r := httptest.NewRequest("POST", "/release", strings.NewReader(`{"reservation_id":"`+rid+`"}`))
-	signedReq(r, []byte(`{"reservation_id":"`+rid+`"}`), e.auth.secret, "r1")
+	r := httptest.NewRequest("POST", "/release", strings.NewReader(`{"reservation_id":"`+rid+`","user_id":"u1"}`))
+	signedReq(r, []byte(`{"reservation_id":"`+rid+`","user_id":"u1"}`), e.auth.secret, "r1")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, r)
 	if rec.Code != 200 {

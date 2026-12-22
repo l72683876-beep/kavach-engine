@@ -140,7 +140,8 @@ TOOLS = {
                                      {"reservation_id": a.get("reservation_id"),
                                       "user_id": a.get("user_id") or "guest"}),
     "release": lambda a: engine_call("POST", "/release",
-                                     {"reservation_id": a.get("reservation_id")}),
+                                     {"reservation_id": a.get("reservation_id"),
+                                      "user_id": a.get("user_id") or "guest"}),
     "reservation_status": lambda a: engine_call(
         "GET", "/reservation?id=" + str(a.get("reservation_id") or "")),
     "waitlist": lambda a: engine_call("POST", "/waitlist", a),

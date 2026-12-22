@@ -80,8 +80,8 @@ export class Kavach {
     return this.request("POST", "/confirm", payload);
   }
 
-  release(reservationId) {
-    return this.request("POST", "/release", { reservation_id: reservationId });
+  release(reservationId, userId) {
+    return this.request("POST", "/release", { reservation_id: reservationId, user_id: userId });
   }
 
   reservation(reservationId) {

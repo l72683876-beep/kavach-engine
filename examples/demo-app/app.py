@@ -123,7 +123,7 @@ def pay():
     rid = b.get("reservation_id")
     if b.get("outcome", "success") != "success":
         try:
-            kv.release(rid)
+            kv.release(rid, b.get("user_id"))
         except KavachError:
             pass  # hold already expired: the engine freed the seats itself
         return jsonify({"ok": False, "status": "payment_failed"}), 200

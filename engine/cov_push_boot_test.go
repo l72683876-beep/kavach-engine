@@ -150,10 +150,10 @@ func TestCovPushFullKclBoot(t *testing.T) {
 	if resp := post("/waitlist", "k1", `{"idempotency_key":"wl-1","user_id":"w1","seats":1}`); code(resp) > 300 {
 		t.Fatalf("waitlist join: %d", resp.StatusCode)
 	}
-	if rel := post("/release", "k1", fmt.Sprintf(`{"reservation_id":%q}`, resOut.ReservationID)); code(rel) != 200 {
+	if rel := post("/release", "k1", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u30"}`, resOut.ReservationID)); code(rel) != 200 {
 		t.Fatalf("release: %d", rel.StatusCode)
 	}
-	if rel2 := post("/release", "k1", fmt.Sprintf(`{"reservation_id":%q}`, resOut.ReservationID)); code(rel2) != 200 {
+	if rel2 := post("/release", "k1", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u30"}`, resOut.ReservationID)); code(rel2) != 200 {
 		t.Fatalf("release again: %d", rel2.StatusCode)
 	}
 	if rel3 := post("/release", "k1", `{"reservation_id":"RSV99999999"}`); code(rel3) != http.StatusNotFound {

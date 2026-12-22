@@ -22,7 +22,7 @@ check("sdk confirm confirmed", c.get("status") == "confirmed", c)
 c2 = k.confirm(r["reservation_id"], "sdkuser")
 check("sdk re-confirm same booking", c2.get("booking_id") == c.get("booking_id"), c2)
 try:
-    rel = k.release(r["reservation_id"])
+    rel = k.release(r["reservation_id"], "sdkuser")
     check("sdk release on confirmed hold conflicts", False, rel)
 except KavachError as e:
     check("sdk release on confirmed hold conflicts", e.status == 409 and e.body.get("status") == "confirmed", e.body)

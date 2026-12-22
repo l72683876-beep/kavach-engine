@@ -108,7 +108,7 @@ func TestCovShardScanFromBodyAndSingleShard(t *testing.T) {
 	one.res.put(&Reservation{ID: "RSV00000042", Tenant: "btenant", User: "u4", Seats: []int{0}, State: resHeld}, "")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/release", sr.scan((*Engine).handleRelease, true))
-	code, out := covPostShard(t, sr, mux, "/release", `{"reservation_id":"RSV00000042"}`)
+	code, out := covPostShard(t, sr, mux, "/release", `{"reservation_id":"RSV00000042","user_id":"u4"}`)
 	if code != 200 || out["status"] != "released" {
 		t.Fatalf("release through scan: %d %v", code, out)
 	}
@@ -122,7 +122,7 @@ func TestCovShardScanFromBodyAndSingleShard(t *testing.T) {
 	sr1 := NewShardRouter([]*Engine{only})
 	mux1 := http.NewServeMux()
 	mux1.HandleFunc("/release", sr1.scan((*Engine).handleRelease, true))
-	code, out = covPostShard(t, sr1, mux1, "/release", `{"reservation_id":"RSV00000043"}`)
+	code, out = covPostShard(t, sr1, mux1, "/release", `{"reservation_id":"RSV00000043","user_id":"u5"}`)
 	if code != 200 || out["status"] != "released" {
 		t.Fatalf("single-shard release through scan: %d %v", code, out)
 	}

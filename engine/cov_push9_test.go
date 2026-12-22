@@ -154,13 +154,13 @@ func TestCovPush9ReleaseStateEdges(t *testing.T) {
 		return r
 	}
 	// an expired hold answers 409 expired, never releases
-	w := covPost9(e.handleRelease, "/release", `{"reservation_id":"`+mk(resExpired).ID+`"}`, "k1")
+	w := covPost9(e.handleRelease, "/release", `{"reservation_id":"`+mk(resExpired).ID+`","user_id":"u"}`, "k1")
 	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "expired") {
 		t.Fatalf("expired release: %d %s", w.Code, w.Body.String())
 	}
 	// a state outside the map falls through to the plain state report, seats stay held
 	_, sold, _ := e.inv.stats()
-	w2 := covPost9(e.handleRelease, "/release", `{"reservation_id":"`+mk(99).ID+`"}`, "k1")
+	w2 := covPost9(e.handleRelease, "/release", `{"reservation_id":"`+mk(99).ID+`","user_id":"u"}`, "k1")
 	if w2.Code == 0 {
 		t.Fatalf("odd-state release crashed: %d %s", w2.Code, w2.Body.String())
 	}
@@ -735,7 +735,7 @@ func TestCovPush9BootWebhook(t *testing.T) {
 		}
 		// the webhook fires when the queue is served: releasing the hold
 		// returns the seat and serves the front of the line
-		rel := post("/release", fmt.Sprintf(`{"reservation_id":%q}`, res["reservation_id"]))
+		rel := post("/release", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u1"}`, res["reservation_id"]))
 		if rel["status"] != "released" && rel["status"] != "ok" {
 			t.Fatalf("release: %v", rel)
 		}

@@ -2297,6 +2297,7 @@ func (e *Engine) handleRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		ReservationID string `json:"reservation_id"`
+		User          string `json:"user_id"`
 		EventID       string `json:"event_id"`
 	}
 	tenant, body, ok := e.precheck(w, r, &req)
@@ -2315,6 +2316,14 @@ func (e *Engine) handleRelease(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, http.StatusNotFound, Result{Status: "not_found"})
+		return
+	}
+	if req.User == "" { // an empty user_id must not bypass the ownership check
+		writeJSON(w, http.StatusBadRequest, Result{Status: "bad_request"})
+		return
+	}
+	if req.User != res.User { // only the holder may give the seats back
+		writeJSON(w, http.StatusForbidden, Result{Status: "forbidden"})
 		return
 	}
 	switch atomic.LoadInt32(&res.State) {

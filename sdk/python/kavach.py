@@ -89,9 +89,9 @@ class Kavach:
             payload["user_id"] = user_id
         return self._request("POST", "/confirm", payload)
 
-    def release(self, reservation_id):
-        """Give held seats back before the TTL expires."""
-        return self._request("POST", "/release", {"reservation_id": reservation_id})
+    def release(self, reservation_id, user_id):
+        """Give held seats back before the TTL expires. Only the holder may release."""
+        return self._request("POST", "/release", {"reservation_id": reservation_id, "user_id": user_id})
 
     def reservation(self, reservation_id):
         """Resolve any ambiguity: the live status of one reservation."""

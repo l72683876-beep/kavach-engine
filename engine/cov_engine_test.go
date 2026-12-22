@@ -473,7 +473,7 @@ func TestCovReleaseLifecycle(t *testing.T) {
 	if code, out := covPost(t, e, "/waitlist", `{"user_id":"w","idempotency_key":"w1","seats":2}`); code != 200 {
 		t.Fatalf("waitlist join setup: %d %v", code, out)
 	}
-	code, out := covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q}`, rid))
+	code, out := covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u1"}`, rid))
 	if code != 200 || out["status"] != "released" {
 		t.Fatalf("release: %d %v", code, out)
 	}
@@ -488,13 +488,21 @@ func TestCovReleaseLifecycle(t *testing.T) {
 		t.Fatal("release did not serve the waiting buyer")
 	}
 	// releasing again is idempotent
-	code, out = covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q}`, rid))
+	code, out = covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u1"}`, rid))
 	if code != 200 || out["status"] != "released" {
 		t.Fatalf("re-release: %d %v", code, out)
 	}
 	// unknown and foreign holds: 404
 	if code, _ := covPost(t, e, "/release", `{"reservation_id":"ghost"}`); code != 404 {
 		t.Fatalf("release ghost: %d", code)
+	}
+	// a second user in the same tenant cannot release someone else's hold
+	if code, _ := covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q,"user_id":"notowner"}`, rid)); code != 403 {
+		t.Fatalf("cross-user release: %d", code)
+	}
+	// an empty user_id must not bypass the ownership check
+	if code, _ := covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q}`, rid)); code != 400 {
+		t.Fatalf("empty user_id release: %d", code)
 	}
 }
 
@@ -504,7 +512,7 @@ func TestCovReleaseRefusesConfirmed(t *testing.T) {
 	_, res := covPost(t, e, "/reserve", `{"user_id":"u2","idempotency_key":"k2","seats":1}`)
 	rid := res["reservation_id"].(string)
 	covPost(t, e, "/confirm", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u2"}`, rid))
-	if code, out := covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q}`, rid)); code != 409 || out["status"] != "confirmed" {
+	if code, out := covPost(t, e, "/release", fmt.Sprintf(`{"reservation_id":%q,"user_id":"u2"}`, rid)); code != 409 || out["status"] != "confirmed" {
 		t.Fatalf("release confirmed: %d %v", code, out)
 	}
 }
