@@ -1,0 +1,65 @@
+{
+ "cases": 12,
+ "findings": [
+  {
+   "name": "fa_e",
+   "pass": true,
+   "detail": "zero=400,neg=400,frac-str=400,huge=400"
+  },
+  {
+   "name": "fa_j",
+   "pass": true,
+   "detail": "truncated=400,array=400,empty=400,nul=400,bogus-id=200,sold=0"
+  },
+  {
+   "name": "fa_g",
+   "pass": true,
+   "detail": "good-then-bad=401,two-good=401"
+  },
+  {
+   "name": "fa_l",
+   "pass": true,
+   "detail": "held=RSV00000001,empty=404,no-rid=400,blank-rid=400,held-after=1,clean=200"
+  },
+  {
+   "name": "fa_a",
+   "pass": true,
+   "detail": "first=200/RSV0000000,second-user=409,held=1"
+  },
+  {
+   "name": "fa_f",
+   "pass": true,
+   "detail": "held=RSV00000003,confirm-extra=400,sold=+0"
+  },
+  {
+   "name": "fa_d",
+   "pass": true,
+   "detail": "held=RSV00000004,cross-get=404,owner-get=200"
+  },
+  {
+   "name": "fa_b",
+   "pass": true,
+   "detail": "held=RSV00000005,confirm=200,a->b=200,b->c=200,old-owner-retry=403,sold=1"
+  },
+  {
+   "name": "fa_i",
+   "pass": true,
+   "detail": "held2=RSV00000001,late-confirm=409,held=0 sold=0,regrant=RSV00000002"
+  },
+  {
+   "name": "fa_c",
+   "pass": true,
+   "detail": "join3=200,release=200,held=0 sold=4 free=1"
+  },
+  {
+   "name": "fa_k",
+   "pass": true,
+   "detail": "soldout=5/0,joinA=200,entryId=WLfe32c47b4c77c9dd,guess-cancel=404,survives=1,cross-tenant=404,owner-cancel=200"
+  },
+  {
+   "name": "fa_h",
+   "pass": true,
+   "detail": "burst-codes={200: 5, 429: 145},recovery=200"
+  }
+ ]
+}

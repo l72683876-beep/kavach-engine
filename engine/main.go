@@ -27,6 +27,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	crand "crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -778,6 +779,19 @@ type WaitEntry struct {
 
 var waitlistSeq uint64
 
+// newWaitlistID mints an unguessable waitlist id. Users cancel entries by id, so the
+// id must act as a capability: the old sequential WL00000001-style ids were enumerable
+// by any authenticated tenant user, who could then cancel someone else's place in line
+// (red-team run 203 catch). The counter stays for snapshot/recovery compatibility.
+func newWaitlistID() string {
+	b := make([]byte, 8)
+	if _, err := crand.Read(b); err != nil {
+		return fmt.Sprintf("WL%08d", atomic.AddUint64(&waitlistSeq, 1))
+	}
+	atomic.AddUint64(&waitlistSeq, 1)
+	return "WL" + hex.EncodeToString(b)
+}
+
 type Waitlist struct {
 	mu    sync.Mutex
 	order []*WaitEntry
@@ -829,7 +843,7 @@ func (w *Waitlist) join(tenant, key, user string, seats int, cap int, ev string)
 	if ev == "" {
 		ev = defaultEventID
 	}
-	e := &WaitEntry{ID: fmt.Sprintf("WL%08d", atomic.AddUint64(&waitlistSeq, 1)), Tenant: tenant,
+	e := &WaitEntry{ID: newWaitlistID(), Tenant: tenant,
 		User: user, Seats: seats, Event: ev, QueuedAt: time.Now()}
 	w.order = append(w.order, e)
 	if key != "" {
