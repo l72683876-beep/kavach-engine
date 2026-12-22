@@ -33,6 +33,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"reflect"
 	kavachkcl "github.com/l72683876-beep/kavach-engine/kcl"
 	"io"
 	"log"
@@ -1779,6 +1780,42 @@ func (e *Engine) forwardFor(r *http.Request, path, method string, rawBody []byte
 // bounded body read, authentication, strict schema validation, the layered
 // rate limits, and the global in-flight gate. It returns the tenant, the
 // parsed request, and an ok flag (a response was already written when false).
+// identCheck walks the decoded request struct and rejects identity strings a
+// log or audit reader cannot trust verbatim: control characters forge log lines,
+// and an unbounded idempotency key is an unbounded memory key. Legitimate ids
+// (uuids, emails, app-generated names) never contain either.
+func identCheck(dst interface{}) string {
+	rv := reflect.ValueOf(dst)
+	if rv.Kind() == reflect.Ptr {
+		rv = rv.Elem()
+	}
+	if rv.Kind() != reflect.Struct {
+		return ""
+	}
+	t := rv.Type()
+	for i := 0; i < rv.NumField(); i++ {
+		f := rv.Field(i)
+		if f.Kind() != reflect.String {
+			continue
+		}
+		switch t.Field(i).Name {
+		case "User", "IdemKey", "ToUser":
+		default:
+			continue
+		}
+		s := f.String()
+		if t.Field(i).Name == "IdemKey" && len(s) > 256 {
+			return "idem_key_too_long"
+		}
+		for _, r := range s {
+			if r < 0x20 || r == 0x7f {
+				return "control_chars"
+			}
+		}
+	}
+	return ""
+}
+
 func (e *Engine) precheck(w http.ResponseWriter, r *http.Request, dst interface{}) (string, []byte, bool) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -1822,6 +1859,11 @@ func (e *Engine) precheck(w http.ResponseWriter, r *http.Request, dst interface{
 	// strict framing: anything but whitespace after the top-level JSON value is
 	// a desync smell, and Decoder.Decode silently ignores it, so fail closed
 	if dec.More() {
+		atomic.AddInt64(&e.errors, 1)
+		writeJSON(w, http.StatusBadRequest, Result{Status: "bad_request"})
+		return "", nil, false
+	}
+	if msg := identCheck(dst); msg != "" {
 		atomic.AddInt64(&e.errors, 1)
 		writeJSON(w, http.StatusBadRequest, Result{Status: "bad_request"})
 		return "", nil, false

@@ -1,0 +1,64 @@
+{
+ "findings": [
+  {
+   "name": "fb_a",
+   "pass": true,
+   "detail": "b64=401,0x=401,trunc=401,utf16=401,held=0"
+  },
+  {
+   "name": "fb_b",
+   "pass": true,
+   "detail": "sanity=200,t+299=200,t+310=401"
+  },
+  {
+   "name": "fb_c",
+   "pass": true,
+   "detail": "soldout=4/1,wa=200,wb=200,wc=200,release1=200,wa-entries=0,remaining=2,held-after=1"
+  },
+  {
+   "name": "fb_d",
+   "pass": true,
+   "detail": "join-t1=200,otherkey-sees=0/200,ownkey-sees=1"
+  },
+  {
+   "name": "fb_e",
+   "pass": true,
+   "detail": "wl5=400,hold=200,wl-seatsfree=409,hold2=200,pay-other=403,wh-bodytoken=403"
+  },
+  {
+   "name": "fb_f",
+   "pass": true,
+   "detail": "reserve=200,confirm=200,to-new-unicode=200,old-owner-confirm=403,new-owner-confirm=200,transfer-back=200,expired-transfer=409,expired-confirm=409"
+  },
+  {
+   "name": "fb_g",
+   "pass": true,
+   "detail": "codes=200:120,held=29 sold=1,rotating-429=0"
+  },
+  {
+   "name": "fb_h",
+   "pass": true,
+   "detail": "obj-user=400,ctrl-user=400,str-seats=400,nan-seats=400,long-idem=400,conserved=True"
+  },
+  {
+   "name": "fb_i",
+   "pass": true,
+   "detail": "reserve=200,codes={200: 20},n200=20 sold=1 held=0"
+  },
+  {
+   "name": "fb_j",
+   "pass": true,
+   "detail": "book-nosig=401,book-signed=200/sold_out,held+sold=30,internal-get=403,internal-sig=403"
+  },
+  {
+   "name": "fb_k",
+   "pass": true,
+   "detail": "get=404,hdr-token=403,urlenc=200,unknown-event=200,unchanged=True"
+  },
+  {
+   "name": "fb_l",
+   "pass": true,
+   "detail": "status/ey=400,status-keyed/ey=404,status/ey=400,status-keyed/ey=404,metrics/ey=200,metrics/ey=200,monitor/ey=200,monitor/ey=200,state/ey=200,state/ey=200,seats/ey=200,seats/ey=200,leaks=none"
+  }
+ ]
+}
