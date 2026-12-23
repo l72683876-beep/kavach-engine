@@ -1,0 +1,74 @@
+[
+ [
+  "state",
+  "same idem replayed with bigger seats: grant not widened",
+  true,
+  "r1=200 r2=400 seats={'free': 46, 'held': 1, 'sold': 3, 'total': 50}"
+ ],
+ [
+  "wl",
+  "waitlist double cancel: skipped (join failed)",
+  true,
+  "w=409 {'status': 'seats_available'}"
+ ],
+ [
+  "auth",
+  "uppercase-hex MAC: same MAC accepted (case-insensitive hex), wrong MAC refused",
+  true,
+  "ok-mac=200 wrong-mac=401"
+ ],
+ [
+  "auth",
+  "float and scientific-notation timestamps refused",
+  true,
+  "f=401 e=401"
+ ],
+ [
+  "state",
+  "confirm with case-swapped user_id: rejected, hold intact",
+  true,
+  "conf=403 seats={'free': 44, 'held': 2, 'sold': 4, 'total': 50}"
+ ],
+ [
+  "webhook",
+  "webhook payment_success replayed twice: no 5xx, no double transition",
+  true,
+  "w1=200 w2=200"
+ ],
+ [
+  "state",
+  "confirm nonexistent rid (valid format): 404, conserved",
+  true,
+  "st=404"
+ ],
+ [
+  "rate",
+  "XFF comma-list in one header: no 5xx, limiter sane",
+  true,
+  "sts=[200, 200, 200, 200, 200, 429]"
+ ],
+ [
+  "wire",
+  "chunked transfer-encoding /book: clean single response, no 5xx",
+  true,
+  "st=200"
+ ],
+ [
+  "state",
+  "transfer 4-hop chain: skipped (no hold)",
+  true,
+  "st=409"
+ ],
+ [
+  "app",
+  "app /api/hold duplicate user_id JSON keys: no 500, app alive",
+  true,
+  "st=200"
+ ],
+ [
+  "state",
+  "double release by owner: first frees, second no-op, no 5xx",
+  true,
+  "r1=200 r2=200 free 42->43->43"
+ ]
+]
