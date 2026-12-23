@@ -117,6 +117,16 @@ func TestRedisWaitlistCancelAcrossNodes(t *testing.T) {
 	if _, ok := a.cancel(e.ID, "other"); ok {
 		t.Fatal("a cancel under the wrong tenant succeeded")
 	}
+	e2, err := a.join("t1", "k2", "u9", 2, 100, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, res := b.cancelOwned(e2.ID, "t1", "not-u9"); res != wlCancelForbidden {
+		t.Fatal("a stranger must not cancel another user's entry")
+	}
+	if _, res := b.cancelOwned(e2.ID, "t1", "u9"); res != wlCancelOK {
+		t.Fatal("the owner could not cancel their entry")
+	}
 }
 
 func TestRedisWaitlistClaimsNeverDoubleServe(t *testing.T) {

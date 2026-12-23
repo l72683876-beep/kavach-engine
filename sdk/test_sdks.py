@@ -31,7 +31,7 @@ w = k.waitlist_join("sdkuser", "sdk-wait-1", seats=1)
 check("sdk waitlist join", w.get("status") == "queued", w)
 lst = k.waitlist("sdkuser")
 check("sdk waitlist list shows entry", any(e["waitlist_id"] == w["waitlist_id"] for e in lst.get("entries", [])), lst)
-k.waitlist_cancel(w["waitlist_id"])
+k.waitlist_cancel(w["waitlist_id"], "sdkuser")
 lst = k.waitlist("sdkuser")
 check("sdk waitlist cancel removes entry", lst.get("entries") == [], lst)
 

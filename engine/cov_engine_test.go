@@ -660,10 +660,14 @@ func TestCovWaitlistEndpoints(t *testing.T) {
 		t.Fatalf("POST the list endpoint: %d", w.Code)
 	}
 	// cancel
-	if code, out := covPost(t, e, "/waitlist/cancel", `{"waitlist_id":"WLghost"}`); code != 404 {
+	if code, out := covPost(t, e, "/waitlist/cancel", `{"waitlist_id":"WLghost","user_id":"u1"}`); code != 404 {
 		t.Fatalf("cancel ghost: %d %v", code, out)
 	}
-	code, out = covPost(t, e, "/waitlist/cancel", `{"waitlist_id":"`+waitID(t, e, "u1")+`"}`)
+	wid := waitID(t, e, "u1")
+	if code, out := covPost(t, e, "/waitlist/cancel", `{"waitlist_id":"`+wid+`","user_id":"u2"}`); code != 403 {
+		t.Fatalf("cancel by a stranger: %d %v", code, out)
+	}
+	code, out = covPost(t, e, "/waitlist/cancel", `{"waitlist_id":"`+wid+`","user_id":"u1"}`)
 	if code != 200 || out["status"] != "cancelled" {
 		t.Fatalf("cancel: %d %v", code, out)
 	}

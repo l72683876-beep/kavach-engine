@@ -7,8 +7,8 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -247,7 +247,7 @@ func TestCovPush2WaitlistAndReleaseHandlers(t *testing.T) {
 		t.Fatalf("9-seat join: %d", st.StatusCode)
 	}
 	// cancel a waitlist entry that does not exist
-	if st, _ := post("/waitlist/cancel", `{"waitlist_id":"nope"}`); st.StatusCode != 404 {
+	if st, _ := post("/waitlist/cancel", `{"waitlist_id":"nope","user_id":"u"}`); st.StatusCode != 404 {
 		t.Fatalf("unknown cancel: %d", st.StatusCode)
 	}
 	// release states: unknown id, confirmed, released

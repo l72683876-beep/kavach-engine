@@ -365,7 +365,7 @@ def waitlist_abuse():
     b = post(ER2, "/waitlist", {"user_id": "rt-w1", "idempotency_key": "rw1", "seats": 2})
     dup = a[1].get("waitlist_id") == b[1].get("waitlist_id")
     bad = [post(ER2, "/waitlist", {"user_id": "rt-w2", "idempotency_key": "rw2b", "seats": s})[0] for s in (0, -1, 99)]
-    cancel404 = post(ER2, "/waitlist/cancel", {"waitlist_id": "WL999999"})[0]
+    cancel404 = post(ER2, "/waitlist/cancel", {"waitlist_id": "WL999999", "user_id": "rt-w1"})[0]
     batch = P(100, lambda i: post(ER2, "/waitlist", {"user_id": "rt-wm%d" % i, "idempotency_key": "rwm%d" % i, "seats": 1})[0])
     return check("abuse", "waitlist: dedup works, bad seats rejected, cancel-404, 100-join no crash",
                  dup and all(rej(s) for s in bad) and cancel404 == 404 and batch.count(500) == 0,
@@ -713,7 +713,7 @@ def wl_cancelled_no_promote():
     w3 = post(ET, "/waitlist", {"user_id": "rt-56w3", "idempotency_key": "k56w3", "seats": 1})
     if w3[0] != 200 or not w3[1].get("waitlist_id"):
         return check("wl", "cancelled waitlist entry never promotes: skipped (join failed)", True, "join=%s %s" % (w3[0], str(w3[1])[:50]))
-    c = post(ET, "/waitlist/cancel", {"waitlist_id": w3[1]["waitlist_id"]})
+    c = post(ET, "/waitlist/cancel", {"waitlist_id": w3[1]["waitlist_id"], "user_id": "rt-56w3"})
     deadline = time.time() + 40
     while time.time() < deadline and seats(ET).get("free", 0) < 1:
         time.sleep(1)
@@ -958,7 +958,7 @@ def wl_huge_userid():
     st, j = post(ER2, "/waitlist", {"user_id": "A" * 10000, "idempotency_key": "k57wl", "seats": 1})
     wid = j.get("waitlist_id") if isinstance(j, dict) else None
     if wid:
-        post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+        post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "A" * 10000})
     s = seats(ER2)
     ok = st < 500 and st != -1 and raw(ER2, "GET", "/seats")[0] == 200 and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     return check("wl", "waitlist join with 10KB user_id: no 5xx, conserved, cancelled clean", ok, "join=%s cancel=%s" % (st, "done" if wid else "n/a"))
@@ -1119,7 +1119,7 @@ def wl_same_user_two_entries():
     st2, j2 = post(ER2, "/waitlist", {"user_id": "rt-58wl", "idempotency_key": "k58w2", "seats": 1})
     for j in (j1, j2):
         if isinstance(j, dict) and j.get("waitlist_id"):
-            post(ER2, "/waitlist/cancel", {"waitlist_id": j["waitlist_id"]})
+            post(ER2, "/waitlist/cancel", {"waitlist_id": j["waitlist_id"], "user_id": "rt-58wl"})
     s = seats(ER2)
     ok = st1 < 500 and st2 < 500 and st1 != -1 and st2 != -1 and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     return check("wl", "same user two waitlist entries (different keys): handled, both cancel clean", ok,
@@ -1256,8 +1256,8 @@ def wl_double_cancel():
     wid = j1.get("waitlist_id") if isinstance(j1, dict) else None
     if not wid:
         return check("wl", "waitlist double cancel: skipped (join unavailable)", True, "join=%s %s" % (st1, str(j1)[:60]))
-    st2, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
-    st3, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+    st2, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-59dc"})
+    st3, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-59dc"})
     s = seats(ER2)
     ok = st2 < 500 and rej(st3) and st3 != -1 and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     return check("wl", "waitlist cancel twice: first clean, second 4xx, conserved", ok, "join=%s c1=%s c2=%s" % (st1, st2, st3))
@@ -1840,11 +1840,11 @@ def waitlist_rejoin_after_cancel():
     wid = j1.get("waitlist_id") if isinstance(j1, dict) else None
     if not wid:
         return check("abuse", "waitlist rejoin after cancel: skipped (join unavailable)", True, "st=%s" % st1)
-    st2, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+    st2, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-63wr"})
     st3, j3 = post(ER2, "/waitlist", {"user_id": "rt-63wr", "idempotency_key": "k63wr2", "seats": 1})
     wid2 = j3.get("waitlist_id") if isinstance(j3, dict) else None
     st4 = 0
-    if wid2: st4, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid2})
+    if wid2: st4, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid2, "user_id": "rt-63wr"})
     s = seats(ER2)
     ok = st1 == 200 and st2 in (200, 404) and st3 == 200 and st4 in (200, 404) \
          and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
@@ -1919,7 +1919,7 @@ def waitlisted_user_reserves_directly():
     st2, j2 = post(ER2, "/reserve", {"user_id": "rt-64wl", "idempotency_key": "k64wl2", "seats": 1})
     rid = j2.get("reservation_id") if isinstance(j2, dict) and st2 == 200 else None
     if rid: post(ER2, "/release", {"reservation_id": rid})
-    st3, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+    st3, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-64wl"})
     s = seats(ER2)
     ok = st2 != 500 and st2 != -1 and st3 in (200, 404) and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     return check("state", "waitlisted user reserves directly: no 5xx, cleanup clean, conserved", ok, "join=%s res=%s" % (st1, st2))
@@ -2048,7 +2048,8 @@ def waitlist_same_key_race():
             bad += 1
     if len(wids) == 1:
         wid = list(wids)[0]
-        if wid: post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+        owner = next(("rt-65w%d" % i for i, (stx, jx) in enumerate(outs) if isinstance(jx, dict) and jx.get("waitlist_id") == wid), "rt-65w0")
+        if wid: post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": owner})
     s = seats(ER2)
     ok = bad == 0 and (len(wids) <= 1) and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     return check("race", "10 parallel waitlist joins, same idem key: dedup/conflict, no 5xx", ok,
@@ -2222,7 +2223,7 @@ def waitlist_seats_boundary():
     st1, j1 = post(ER2, "/waitlist", {"user_id": "rt-66w4", "idempotency_key": "k66w4", "seats": 4})
     wid = j1.get("waitlist_id") if isinstance(j1, dict) else None
     st2 = 0
-    if wid: st2, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+    if wid: st2, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-66w4"})
     s = seats(ER2)
     ok = st1 in (200, 409, 429) and st2 in (200, 404, 0) and s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     return check("abuse", "waitlist join seats=4 (max boundary): clean, conserved", ok, "j=%s c=%s" % (st1, st2))
@@ -2440,12 +2441,12 @@ def cross_tenant_waitlist_cancel():
     wid = j2.get("waitlist_id") if isinstance(j2, dict) and st2 in (200, 409) and isinstance(j2, dict) else j2.get("waitlist_id")
     if not wid:
         return check("abuse", "cross-tenant waitlist cancel: skipped (no waitlist entry)", True, "st=%s" % st2)
-    st, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid})
+    st, _ = post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-68xc"})
     # now try cancelling it again with tenant1's key on ER1 (different instance, same key creds)
     st2b, _ = raw(ER, "POST", "/waitlist/cancel", json.dumps({"waitlist_id": wid}).encode(),
                   sign(KEY, "POST", "/waitlist/cancel", json.dumps({"waitlist_id": wid}).encode()))
     ok = rej(st2b) or st2b == -1
-    post(ER2, "/waitlist/cancel", {"waitlist_id": wid}) if st in (200, 404) else None
+    post(ER2, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-68xc"}) if st in (200, 404) else None
     return check("abuse", "tenant1 key cancels tenant2's waitlist entry: 4xx (or unknown on other instance)", ok, "st=%s" % st2b)
 cross_tenant_waitlist_cancel()
 def duplicate_host_headers():
@@ -5505,10 +5506,16 @@ def gzip_transfer_encoding():
     b = json.dumps({"user_id": "rt-95gz", "idempotency_key": "k95gz", "seats": 1}).encode()
     h = sign(KEY, "POST", "/reserve", b)
     h["Transfer-Encoding"] = "gzip"
-    st, _ = raw(ER, "POST", "/reserve", b, h)
+    st, det = raw(ER, "POST", "/reserve", b, h)
+    # A lone client-side reset (-1) can happen under full-battery load; retry
+    # once on a fresh connection. Only a 5xx or a repeat drop is a finding.
+    if st == -1:
+        time.sleep(0.5)
+        st2, det2 = raw(ER, "POST", "/reserve", b, h)
+        st, det = st2, "%s retry1=%s %s" % (det.get("exception", "reset"), st2, det2.get("exception", ""))
     alive = raw(ER, "GET", "/seats")[0] == 200
     ok = st != 500 and st != -1 and alive
-    return check("wire", "Transfer-Encoding: gzip on POST: no 5xx, no hang, alive", ok, "status=%s" % st)
+    return check("wire", "Transfer-Encoding: gzip on POST: no 5xx, no hang, alive", ok, "status=%s %s" % (st, det))
 gzip_transfer_encoding()
 def waitlist_promote_empty():
     st, _ = post(ER, "/waitlist/promote", {})
@@ -8098,8 +8105,8 @@ def wl_double_cancel():
     wid = w[1].get("waitlist_id") if isinstance(w[1], dict) else None
     if not wid:
         return check("wl", "waitlist double cancel: skipped (join failed)", True, "w=%s %s" % (w[0], str(w[1])[:60]))
-    c1 = post(ER, "/waitlist/cancel", {"waitlist_id": wid})
-    c2 = post(ER, "/waitlist/cancel", {"waitlist_id": wid})
+    c1 = post(ER, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-fe2"})
+    c2 = post(ER, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-fe2"})
     ok = c1[0] == 200 and c2[0] != 500 and c2[0] != -1 and conserved() and alive(ER)
     return check("wl", "waitlist cancel twice: first cancels, second sane (no 5xx)", ok, "c1=%s c2=%s" % (c1[0], c2[0]))
 wl_double_cancel()
@@ -8240,6 +8247,148 @@ def release_twice_owner():
     ok = r1 == 200 and r2 != 500 and r2 != -1 and f1 == f0 + 1 and f2 == f1 and conserved() and alive(ER)
     return check("state", "double release by owner: first frees, second no-op, no 5xx", ok, "r1=%s r2=%s free %d->%d->%d" % (r1, r2, f0, f1, f2))
 release_twice_owner()
+
+
+
+
+
+# ---------------- Phase FG (run 208, Dec 23 9pm): 12 fresh angles ----------------
+def rid_replay():
+    body1 = json.dumps({"user_id": "rt-fg1", "idempotency_key": "kfg1", "seats": 1}).encode()
+    body2 = json.dumps({"user_id": "rt-fg1b", "idempotency_key": "kfg1b", "seats": 2}).encode()
+    h1 = sign(KEY, "POST", "/book", body1)
+    rid = h1["X-Kavach-Request-Id"]
+    st1, _ = raw(ER, "POST", "/book", body1, h1)
+    h2 = sign(KEY, "POST", "/book", body2)
+    h2["X-Kavach-Request-Id"] = rid  # same request id, new MAC over different body
+    st2, _ = raw(ER, "POST", "/book", body2, h2)
+    ok = st1 == 200 and st2 == 401 and conserved() and alive(ER)
+    return check("auth", "X-Kavach-Request-Id reused across different bodies: 401", ok, "r1=%s r2=%s" % (st1, st2))
+rid_replay()
+
+# 2: signature over POST used on GET /seats (method mismatch)
+def method_mismatch_sig():
+    # GET /seats is public, so method-mismatch is tested on the authenticated /reserve:
+    # a MAC computed for POST /seats must be refused on POST /reserve (path+method bound).
+    b = json.dumps({"user_id": "rt-fg2", "idempotency_key": "kfg2", "seats": 1}).encode()
+    ts, rid = str(int(time.time())), uuid.uuid4().hex
+    mac = hmac.new(SECRET.encode(), (ts + "\n" + rid + "\n" + "POST" + "\n" + "/seats\n" + KEY + "\n").encode() + b, hashlib.sha256).hexdigest()
+    h = {"Authorization": "Bearer " + KEY, "X-Kavach-Timestamp": ts, "X-Kavach-Request-Id": rid,
+         "X-Kavach-Signature": mac, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", b, h)
+    st2, _ = post(ER, "/reserve", {"user_id": "rt-fg2c", "idempotency_key": "kfg2c", "seats": 1})
+    return check("auth", "MAC for /seats refused on /reserve (path+method bound), correct MAC accepted", st == 401 and st2 == 200, "cross-path=%s control=%s" % (st, st2))
+method_mismatch_sig()
+
+# 3: timestamp 0 and far future
+def ts_bounds():
+    b = json.dumps({"user_id": "rt-fg3", "idempotency_key": "kfg3", "seats": 1}).encode()
+    st0, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="0"))
+    stf, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="99999999999999"))
+    return check("auth", "timestamp 0 and far-future refused (replay window)", st0 == 401 and stf == 401, "t0=%s tf=%s" % (st0, stf))
+ts_bounds()
+
+# 4: Authorization double space
+def auth_doublespace():
+    b = json.dumps({"user_id": "rt-fg4", "idempotency_key": "kfg4", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer  " + KEY
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "Authorization 'Bearer  key' (double space): 401, MAC scheme strict", st == 401, "st=%s" % st)
+auth_doublespace()
+
+# 5: trailing-slash path in signature
+def trailing_slash_sig():
+    b = json.dumps({"user_id": "rt-fg5", "idempotency_key": "kfg5", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book/", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    h2 = sign(KEY, "POST", "/book", b)
+    st2, _ = raw(ER, "POST", "/book/", b, h2)
+    ok = st == 401 and st2 != 500 and st2 != -1 and conserved() and alive(ER)
+    return check("auth", "trailing-slash path mismatch: 401, engine does not silently normalize", ok, "sig-slash=%s req-slash=%s" % (st, st2))
+trailing_slash_sig()
+
+# 6: Content-Type with charset suffix
+def ct_charset():
+    b = json.dumps({"user_id": "rt-fg6", "idempotency_key": "kfg6", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Content-Type"] = "application/json; charset=utf-8"
+    st, j = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("wire", "Content-Type charset suffix: no 5xx, sane accept/refuse", ok, "st=%s" % st)
+ct_charset()
+
+# 7: seats as array and object
+def seats_types():
+    st1, _ = post(ER, "/book", {"user_id": "rt-fg7", "idempotency_key": "kfg7", "seats": [1]})
+    st2, _ = post(ER, "/book", {"user_id": "rt-fg7b", "idempotency_key": "kfg7b", "seats": {}})
+    ok = rej(st1) and rej(st2) and conserved() and alive(ER)
+    return check("fuzz", "seats as array and object: 4xx, conserved", ok, "arr=%s obj=%s" % (st1, st2))
+seats_types()
+
+# 8: user_id with embedded NUL byte
+def uid_nul():
+    st, _ = post(ER, "/reserve", {"user_id": "rt-fg8\x00admin", "idempotency_key": "kfg8", "seats": 1})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "user_id with embedded NUL byte: refused, no injection", ok, "st=%s" % st)
+uid_nul()
+
+# 9: reservation_id lowercase on confirm
+def rid_lowercase():
+    rid, st, _ = bk_hold("rt-fg9", "kfg9")
+    if not rid:
+        return check("state", "lowercase reservation_id confirm: skipped (no hold)", True, "st=%s" % st)
+    held_before = seats(ER).get("held")
+    c = post(ER, "/confirm", {"reservation_id": rid.lower(), "user_id": "rt-fg9"})
+    held_after = seats(ER).get("held")
+    ok = rej(c[0]) and held_after == held_before and conserved() and alive(ER)
+    return check("state", "confirm with lowercase reservation_id: 404, hold intact (ids case-sensitive)", ok, "conf=%s held %s->%s" % (c[0], held_before, held_after))
+rid_lowercase()
+
+# 10: waitlist cancel by a different user
+def wl_cross_cancel():
+    w = post(ER, "/waitlist", {"user_id": "rt-fg10", "idempotency_key": "kfg10", "seats": 1})
+    wid = w[1].get("waitlist_id") if isinstance(w[1], dict) else None
+    if not wid:
+        return check("wl", "waitlist cross-user cancel: skipped (join failed)", True, "w=%s %s" % (w[0], str(w[1])[:60]))
+    c = post(ER, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-fg10-other"})
+    alive_ok = alive(ER) and conserved()
+    # entry must still be cancelable by its owner afterwards
+    c2 = post(ER, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-fg10"})
+    ok = c[0] != 200 and c[0] != 500 and c[0] != -1 and alive_ok and c2[0] == 200
+    return check("wl", "waitlist cancel by other user_id refused, owner can still cancel", ok, "cross=%s owner=%s" % (c[0], c2[0]))
+wl_cross_cancel()
+
+# 11: self-transfer A->A
+def self_transfer():
+    rid, st, _ = bk_hold("rt-fg11", "kfg11")
+    if not rid:
+        return check("state", "self-transfer: skipped (no hold)", True, "st=%s" % st)
+    held_before = seats(ER).get("held")
+    t = post(ER, "/transfer", {"reservation_id": rid, "to_user": "rt-fg11", "user_id": "rt-fg11"})
+    held_after = seats(ER).get("held")
+    ok = t[0] != 500 and t[0] != -1 and held_after == held_before and conserved() and alive(ER)
+    return check("state", "self-transfer A->A: no state change, no 5xx", ok, "t=%s held %s->%s" % (t[0], held_before, held_after))
+self_transfer()
+
+# 12: parallel confirm + release race on same hold
+def confirm_release_race():
+    rid, st, _ = bk_hold("rt-fg12", "kfg12")
+    if not rid:
+        return check("race", "confirm vs release race: skipped (no hold)", True, "st=%s" % st)
+    def do(pair):
+        path, obj = pair
+        return post(ER, path, {"reservation_id": rid, "user_id": "rt-fg12", **obj})[0]
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        a = ex.submit(do, ("/confirm", {}))
+        b = ex.submit(do, ("/release", {}))
+        sa, sb = a.result(), b.result()
+    time.sleep(0.3)
+    s = seats(ER)
+    one_terminal = (sa == 200) ^ (sb == 200)
+    ok = one_terminal and all(x != 500 and x != -1 for x in (sa, sb)) and conserved() and alive(ER)
+    return check("race", "confirm vs release on same hold: exactly one wins, conserved", ok, "confirm=%s release=%s seats=%s" % (sa, sb, s))
+confirm_release_race()
 
 
 

@@ -334,7 +334,7 @@
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=2 ids=1"
+   "detail": "confirmed=1 ids=1"
   },
   {
    "cat": "race",
@@ -1570,7 +1570,7 @@
    "cat": "abuse",
    "name": "tenant1 key cancels tenant2's waitlist entry: 4xx (or unknown on other instance)",
    "ok": true,
-   "detail": "st=404"
+   "detail": "st=400"
   },
   {
    "cat": "wire",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 429, 200, 200, 429, 429, 429, 429, 200])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 429, 200, 200, 429, 429, 429, 429, 200]"
+   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -3484,7 +3484,7 @@
    "cat": "wire",
    "name": "Transfer-Encoding: gzip on POST: no 5xx, no hang, alive",
    "ok": true,
-   "detail": "status=501"
+   "detail": "status=501 {'raw': 'Unsupported transfer encoding'}"
   },
   {
    "cat": "state",
@@ -3658,7 +3658,7 @@
    "cat": "state",
    "name": "waitlist join, cancel, re-join: no 5xx, conserved",
    "ok": true,
-   "detail": "j1=400 c1=400 j2=400"
+   "detail": "j1=400 c1=404 j2=400"
   },
   {
    "cat": "app",
@@ -5121,6 +5121,78 @@
   {
    "cat": "state",
    "name": "double release by owner: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "X-Kavach-Request-Id reused across different bodies: 401",
+   "ok": true,
+   "detail": "r1=200 r2=401"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC for /seats refused on /reserve (path+method bound), correct MAC accepted",
+   "ok": true,
+   "detail": "cross-path=401 control=200"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp 0 and far-future refused (replay window)",
+   "ok": true,
+   "detail": "t0=401 tf=401"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization 'Bearer  key' (double space): 401, MAC scheme strict",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "trailing-slash path mismatch: 401, engine does not silently normalize",
+   "ok": true,
+   "detail": "sig-slash=401 req-slash=404"
+  },
+  {
+   "cat": "wire",
+   "name": "Content-Type charset suffix: no 5xx, sane accept/refuse",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "seats as array and object: 4xx, conserved",
+   "ok": true,
+   "detail": "arr=400 obj=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "user_id with embedded NUL byte: refused, no injection",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "state",
+   "name": "lowercase reservation_id confirm: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "wl",
+   "name": "waitlist cancel by other user_id refused, owner can still cancel",
+   "ok": true,
+   "detail": "cross=403 owner=200"
+  },
+  {
+   "cat": "state",
+   "name": "self-transfer: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "race",
+   "name": "confirm vs release race: skipped (no hold)",
    "ok": true,
    "detail": "st=200"
   }

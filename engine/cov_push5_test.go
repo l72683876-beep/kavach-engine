@@ -131,22 +131,23 @@ func TestCovPush5WaitlistJoinAndCancel(t *testing.T) {
 		sr.scan((*Engine).handleWaitlistCancel, true)(w, r)
 		return w
 	}
-	if w := cancelCall(`{"waitlist_id":"NOPE"}`); w.Code != http.StatusNotFound {
+	if w := cancelCall(`{"waitlist_id":"NOPE","user_id":"u1"}`); w.Code != http.StatusNotFound {
 		t.Fatalf("cancel unknown: %d", w.Code)
 	}
 	// cancel every queued entry for real
 	e.wl.(*Waitlist).mu.Lock()
-	var ids []string
+	type wlIDUser struct{ id, user string }
+	var ids []wlIDUser
 	for _, en := range e.wl.(*Waitlist).order {
-		ids = append(ids, en.ID)
+		ids = append(ids, wlIDUser{en.ID, en.User})
 	}
 	e.wl.(*Waitlist).mu.Unlock()
 	if len(ids) != 2 {
 		t.Fatalf("expected two queued entries, got %d", len(ids))
 	}
-	for _, id := range ids {
-		if w := cancelCall(fmt.Sprintf(`{"waitlist_id":%q}`, id)); w.Code != http.StatusOK {
-			t.Fatalf("cancel %s: %d %s", id, w.Code, w.Body.String())
+	for _, iu := range ids {
+		if w := cancelCall(fmt.Sprintf(`{"waitlist_id":%q,"user_id":%q}`, iu.id, iu.user)); w.Code != http.StatusOK {
+			t.Fatalf("cancel %s: %d %s", iu.id, w.Code, w.Body.String())
 		}
 	}
 	if n := len(e.wl.(*Waitlist).order); n != 0 {

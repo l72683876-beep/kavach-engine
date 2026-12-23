@@ -33,7 +33,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"reflect"
 	kavachkcl "github.com/l72683876-beep/kavach-engine/kcl"
 	"io"
 	"log"
@@ -41,6 +40,7 @@ import (
 	"net"
 	"net/http"
 	"os/signal"
+	"reflect"
 	"syscall"
 
 	"go.opentelemetry.io/otel"
@@ -805,10 +805,20 @@ func NewWaitlist() *Waitlist { return &Waitlist{idem: map[string]string{}} }
 // (zero dependencies, default) or the Redis-backed shared queue (v2.2
 // cluster mode) that every node serves from. Both keep the same contract:
 // strictly FIFO, the front blocks the ones behind it, idempotent joins.
+// wlCancelRes is the outcome of an ownership-checked waitlist cancel.
+type wlCancelRes int
+
+const (
+	wlCancelOK wlCancelRes = iota
+	wlCancelAbsent
+	wlCancelForbidden
+)
+
 type waitlistStore interface {
 	byIdem(tenant, key string) (*WaitEntry, bool)
 	join(tenant, key, user string, seats, cap int, ev string) (*WaitEntry, error)
 	cancel(id, tenant string) (*WaitEntry, bool)
+	cancelOwned(id, tenant, user string) (*WaitEntry, wlCancelRes)
 	remove(id string) bool
 	listFor(tenant, user string) []*WaitEntry
 	popReady(inv *Inventory) (*WaitEntry, []int, bool)
@@ -880,6 +890,22 @@ func (w *Waitlist) cancel(id, tenant string) (*WaitEntry, bool) {
 		}
 	}
 	return nil, false
+}
+
+// cancelOwned removes an entry only when the caller owns it. Tenant-scoped.
+func (w *Waitlist) cancelOwned(id, tenant, user string) (*WaitEntry, wlCancelRes) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for i, e := range w.order {
+		if e.ID == id && e.Tenant == tenant {
+			if e.User != user {
+				return nil, wlCancelForbidden
+			}
+			w.order = append(w.order[:i], w.order[i+1:]...)
+			return e, wlCancelOK
+		}
+	}
+	return nil, wlCancelAbsent
 }
 
 // remove drops an entry by id regardless of tenant (replay uses it).
@@ -1646,15 +1672,24 @@ func (e *Engine) handleWaitlistCancel(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		WaitlistID string `json:"waitlist_id"`
 		EventID    string `json:"event_id"`
+		UserID     string `json:"user_id"`
 	}
 	tenant, _, ok := e.precheck(w, r, &req)
 	if !ok {
 		return
 	}
 	defer atomic.AddInt64(&e.inFlight, -1)
-	entry, found := e.wl.cancel(req.WaitlistID, tenant)
-	if !found {
+	if req.UserID == "" { // an empty user_id must not bypass the ownership check
+		writeJSON(w, http.StatusBadRequest, Result{Status: "bad_request"})
+		return
+	}
+	entry, res := e.wl.cancelOwned(req.WaitlistID, tenant, req.UserID)
+	if res == wlCancelAbsent {
 		writeJSON(w, http.StatusNotFound, Result{Status: "not_found"})
+		return
+	}
+	if res == wlCancelForbidden { // only the queued user may leave the line
+		writeJSON(w, http.StatusForbidden, Result{Status: "forbidden"})
 		return
 	}
 	atomic.AddInt64(&e.waitCancelled, 1)

@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "X-Kavach-Request-Id reused across different bodies: 401",
+  true,
+  "r1=200 r2=401"
+ ],
+ [
+  "auth",
+  "MAC for /seats refused on /reserve (path+method bound), correct MAC accepted",
+  true,
+  "cross-path=401 control=200"
+ ],
+ [
+  "auth",
+  "timestamp 0 and far-future refused (replay window)",
+  true,
+  "t0=401 tf=401"
+ ],
+ [
+  "auth",
+  "Authorization 'Bearer  key' (double space): 401, MAC scheme strict",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "trailing-slash path mismatch: 401, engine does not silently normalize",
+  true,
+  "sig-slash=401 req-slash=404"
+ ],
+ [
+  "wire",
+  "Content-Type charset suffix: no 5xx, sane accept/refuse",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "seats as array and object: 4xx, conserved",
+  true,
+  "arr=400 obj=400"
+ ],
+ [
+  "fuzz",
+  "user_id with embedded NUL byte: refused, no injection",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "confirm with lowercase reservation_id: 404, hold intact (ids case-sensitive)",
+  true,
+  "conf=404 held 2->2"
+ ],
+ [
+  "wl",
+  "waitlist cross-user cancel: skipped (join failed)",
+  true,
+  "w=409 {'status': 'seats_available'}"
+ ],
+ [
+  "state",
+  "self-transfer A->A: no state change, no 5xx",
+  true,
+  "t=409 held 3->3"
+ ],
+ [
+  "race",
+  "confirm vs release on same hold: exactly one wins, conserved",
+  true,
+  "confirm=200 release=409 seats={'free': 44, 'held': 3, 'sold': 3, 'total': 50}"
+ ]
+]

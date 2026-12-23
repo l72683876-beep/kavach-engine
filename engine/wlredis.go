@@ -43,7 +43,7 @@ redis.call('INCR', KEYS[2])
 return eid
 `)
 
-// wlCancelScript removes one entry by id, tenant-checked when ARGV[2] is
+// wlCancelScript removes one entry by id, tenant-checked when ARGV[2] is non-empty and owner-checked when ARGV[3] is non-empty.
 // non-empty, cleaning the queue, the entry, its idempotency alias and the
 // count in the same atomic step.
 var wlCancelScript = goredis.NewScript(`
@@ -51,6 +51,10 @@ local ent = KEYS[2] .. ARGV[1]
 local tenant = redis.call('HGET', ent, 'tenant')
 if not tenant then return '' end
 if ARGV[2] ~= '' and tenant ~= ARGV[2] then return 'WRONGTENANT' end
+if ARGV[3] ~= '' then
+	local owner = redis.call('HGET', ent, 'user')
+	if owner ~= ARGV[3] then return 'WRONGUSER' end
+end
 local key = redis.call('HGET', ent, 'key')
 local user = redis.call('HGET', ent, 'user')
 local seats = redis.call('HGET', ent, 'seats')
@@ -192,6 +196,25 @@ func (w *RedisWaitlist) byIdem(tenant, key string) (*WaitEntry, bool) {
 
 func (w *RedisWaitlist) cancel(id, tenant string) (*WaitEntry, bool) {
 	return w.removeChecked(id, tenant)
+}
+
+// cancelOwned removes an entry only when the caller owns it. Tenant-scoped.
+func (w *RedisWaitlist) cancelOwned(id, tenant, user string) (*WaitEntry, wlCancelRes) {
+	ctx, cancel := w.ctx()
+	defer cancel()
+	_, cancelKeys, _, _ := w.keys()
+	row, err := wlCancelScript.Run(ctx, w.rdb, cancelKeys, id, tenant, user).Slice()
+	if err != nil || len(row) < 2 {
+		if len(row) == 1 {
+			if s, _ := row[0].(string); s == "WRONGUSER" {
+				return nil, wlCancelForbidden
+			}
+		}
+		return nil, wlCancelAbsent // absent, wrong tenant, or the queue is unreachable
+	}
+	u, _ := row[0].(string)
+	seats, _ := strconv.Atoi(fmt.Sprint(row[1]))
+	return &WaitEntry{ID: id, Tenant: tenant, User: u, Seats: seats}, wlCancelOK
 }
 
 // remove drops an entry by id regardless of tenant.

@@ -106,8 +106,8 @@ class Kavach:
     def waitlist(self, user_id):
         return self._request("GET", "/waitlist?user_id=" + user_id)
 
-    def waitlist_cancel(self, waitlist_id):
-        return self._request("POST", "/waitlist/cancel", {"waitlist_id": waitlist_id})
+    def waitlist_cancel(self, waitlist_id, user_id):
+        return self._request("POST", "/waitlist/cancel", {"waitlist_id": waitlist_id, "user_id": user_id})
 
     # ---- observability ----
 

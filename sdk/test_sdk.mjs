@@ -22,7 +22,7 @@ check("js sdk re-confirm same booking", c2.booking_id === c.booking_id, c2);
 
 const w = await k.waitlistJoin("nodeuser", "node-wait-1", 1);
 check("js sdk waitlist join", w.status === "queued", w);
-await k.waitlistCancel(w.waitlist_id);
+await k.waitlistCancel(w.waitlist_id, "nodeuser");
 const lst = await k.waitlist("nodeuser");
 check("js sdk waitlist cancel removes entry", lst.entries.length === 0, lst);
 

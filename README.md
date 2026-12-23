@@ -279,6 +279,7 @@ curl 'http://localhost:8080/waitlist?user_id=priya'
 # leave the line
 curl -X POST http://localhost:8080/waitlist/cancel \
   -H 'Content-Type: application/json' -d '{"waitlist_id":"WL00000001"}'
+  "user_id": "u1",
 ```
 
 The fairness rule is strict: seats return on expiry or release and go to the

@@ -98,8 +98,8 @@ export class Kavach {
     return this.request("GET", "/waitlist?user_id=" + userId);
   }
 
-  waitlistCancel(waitlistId) {
-    return this.request("POST", "/waitlist/cancel", { waitlist_id: waitlistId });
+  waitlistCancel(waitlistId, userId) {
+    return this.request("POST", "/waitlist/cancel", { waitlist_id: waitlistId, user_id: userId });
   }
 
   // ---- observability ----
