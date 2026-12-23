@@ -96,7 +96,7 @@ else:
 # 6: cancel removes the entry; the next release does NOT serve it
 st, d = request("POST", "/waitlist", {"user_id": "u_w3", "idempotency_key": "w3", "seats": 1})
 wid3 = d.get("waitlist_id", "")
-st, d = request("POST", "/waitlist/cancel", {"waitlist_id": wid3})
+st, d = request("POST", "/waitlist/cancel", {"waitlist_id": wid3, "user_id": "u_w3"})
 check("cancel returns cancelled", st == 200 and d.get("status") == "cancelled", f"{st} {d}")
 st, d = request("POST", "/waitlist", {"user_id": "u_w4", "idempotency_key": "w4", "seats": 1})
 wid4 = d.get("waitlist_id", "")

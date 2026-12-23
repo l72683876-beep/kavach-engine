@@ -49,11 +49,15 @@ return eid
 var wlCancelScript = goredis.NewScript(`
 local ent = KEYS[2] .. ARGV[1]
 local tenant = redis.call('HGET', ent, 'tenant')
-if not tenant then return '' end
-if ARGV[2] ~= '' and tenant ~= ARGV[2] then return 'WRONGTENANT' end
+-- every path returns a LIST, never a bare string: go-redis's Slice()
+-- errors on a plain-string reply ('unexpected type=string for Slice'),
+-- which used to swallow the WRONGUSER verdict as 'absent' (CI red on
+-- Dec 23, run 208).
+if not tenant then return {} end
+if ARGV[2] ~= '' and tenant ~= ARGV[2] then return {'WRONGTENANT'} end
 if ARGV[3] ~= '' then
 	local owner = redis.call('HGET', ent, 'user')
-	if owner ~= ARGV[3] then return 'WRONGUSER' end
+	if owner ~= ARGV[3] then return {'WRONGUSER'} end
 end
 local key = redis.call('HGET', ent, 'key')
 local user = redis.call('HGET', ent, 'user')
@@ -227,7 +231,11 @@ func (w *RedisWaitlist) removeChecked(id, tenant string) (*WaitEntry, bool) {
 	ctx, cancel := w.ctx()
 	defer cancel()
 	_, cancelKeys, _, _ := w.keys()
-	row, err := wlCancelScript.Run(ctx, w.rdb, cancelKeys, id, tenant).Slice()
+	// The third ARGV must be an EMPTY STRING, never absent: a missing ARGV[3]
+	// is nil in Lua, and `nil ~= ''` is true, so the owner check would fire on
+	// a bare tenant-scoped cancel and refuse every one of them (CI red on
+	// Dec 23, run 208).
+	row, err := wlCancelScript.Run(ctx, w.rdb, cancelKeys, id, tenant, "").Slice()
 	if err != nil || len(row) < 2 {
 		return nil, false // absent, wrong tenant, or the queue is unreachable
 	}

@@ -17,34 +17,47 @@ import (
 )
 
 func TestCovPush2TryTakeRollback(t *testing.T) {
-	for attempt := 0; attempt < 50; attempt++ {
-		inv := NewInventory(10, 0)
-		inv.markSold([]int{0, 1, 2, 3, 4}) // 5 gone, 5 free
-		var hit atomic.Bool
-		var wg sync.WaitGroup
-		for g := 0; g < 8; g++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := 0; i < 20; i++ {
-					if got := inv.tryTake(4); got == nil {
-						hit.Store(true)
-						return
-					} else {
-						inv.release(got)
-					}
-				}
-			}()
-		}
-		wg.Wait()
-		if hit.Load() {
-			if _, sold, held := inv.stats(); sold != 5 || held != 0 {
-				t.Fatalf("rollback must leave the pool as it was: sold=%d held=%d", sold, held)
-			}
-			return
-		}
+	inv := NewInventory(10, 0)
+	inv.markSold([]int{0, 1, 2, 3, 4}) // 5 gone, 5 free
+	// A failed take is proven deterministically: with 4 seats already held, a
+	// second 4-seat take can never be satisfied, so its failure (and the
+	// unchanged pool) does not depend on goroutine scheduling. The old
+	// racy loop could run 50 attempts with zero observed failures on a
+	// loaded runner (CI red on Dec 23, run 207).
+	first := inv.tryTake(4)
+	if first == nil {
+		t.Fatal("the first take must succeed")
 	}
-	t.Fatal("never observed a partial take roll back")
+	if got := inv.tryTake(4); got != nil {
+		inv.release(got)
+		t.Fatal("a take that cannot be satisfied must fail, not half-succeed")
+	}
+	if _, sold, held := inv.stats(); sold != 5 || held != 4 {
+		t.Fatalf("a failed take must not move the pool: sold=%d held=%d", sold, held)
+	}
+	inv.release(first)
+	if _, sold, held := inv.stats(); sold != 5 || held != 0 {
+		t.Fatalf("release must restore the pool: sold=%d held=%d", sold, held)
+	}
+	// Under contention the pool invariant must hold regardless of which
+	// takes fail: every take either returns the seats it took or gives
+	// back a partial pick, and the pool ends exactly where it started.
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 20; i++ {
+				if got := inv.tryTake(4); got != nil {
+					inv.release(got)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if _, sold, held := inv.stats(); sold != 5 || held != 0 {
+		t.Fatalf("contention must leave the pool as it was: sold=%d held=%d", sold, held)
+	}
 }
 
 func TestCovPush2AuthSecretsNilAndReservationAllocs(t *testing.T) {
