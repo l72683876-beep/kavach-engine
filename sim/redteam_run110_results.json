@@ -1,0 +1,74 @@
+[
+ [
+  "fuzz",
+  "confirm empty reservation_id: 4xx, conserved",
+  true,
+  "st=404"
+ ],
+ [
+  "fuzz",
+  "release user_id as JSON number: 4xx, hold intact",
+  true,
+  "rel=400 free=49"
+ ],
+ [
+  "state",
+  "idempotency key reused across /book and /reserve: no 5xx, conserved",
+  true,
+  "b=200 r=200 free=47"
+ ],
+ [
+  "auth",
+  "negative and zero timestamps refused",
+  true,
+  "neg=401 zero=401"
+ ],
+ [
+  "fuzz",
+  "10KB X-Kavach-Request-Id: no 5xx, conserved",
+  true,
+  "st=401"
+ ],
+ [
+  "wl",
+  "waitlist join seats 0: graceful 4xx, nothing granted",
+  true,
+  "st=400 {'status': 'bad_request'}"
+ ],
+ [
+  "state",
+  "idem reuse after ttl expiry: no 5xx, conserved, sane grant",
+  true,
+  "re=200 seats={'free': 10, 'held': 0, 'sold': 0, 'total': 10}"
+ ],
+ [
+  "fuzz",
+  "unicode homoglyph reservation_id: 4xx, no cross-effect",
+  true,
+  "conf=404 rel=404"
+ ],
+ [
+  "fuzz",
+  "10KB user_id: no 5xx, conserved",
+  true,
+  "st=200"
+ ],
+ [
+  "app",
+  "app /api/pay whitespace user_id: no 500, app alive",
+  true,
+  "st=403"
+ ],
+ [
+  "webhook",
+  "webhook token in body (not query): refused, app alive",
+  true,
+  "st=403"
+ ],
+ [
+  "race",
+  "two parallel owner releases: seats freed exactly once",
+  true,
+  "sts=[200, 200] free 46->47"
+ ]
+]

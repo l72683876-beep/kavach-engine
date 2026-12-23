@@ -300,7 +300,7 @@ double_confirm()
 def release_then_confirm():
     st, j = post(ER, "/reserve", {"user_id": "rt-rc2", "idempotency_key": "rrc", "seats": 1})
     rid = j.get("reservation_id")
-    r = post(ER, "/release", {"reservation_id": rid})
+    r = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-rc2"})
     c = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-rc2"})
     return check("state", "confirm after release: rejected", c[0] in (404, 409), "%s then %s" % (r[0], c[0]))
 release_then_confirm()
@@ -308,9 +308,9 @@ def double_release():
     st, j = post(ER, "/reserve", {"user_id": "rt-dr", "idempotency_key": "rdr", "seats": 1})
     rid = j.get("reservation_id")
     f0 = seats(ER).get("free")
-    a = post(ER, "/release", {"reservation_id": rid})[0]
+    a = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-dr"})[0]
     f1 = seats(ER).get("free")
-    b = post(ER, "/release", {"reservation_id": rid})[0]
+    b = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-dr"})[0]
     f2 = seats(ER).get("free")
     return check("state", "double release: idempotent, seats freed exactly once", a == 200 and b == 200 and f1 == f0 + 1 and f2 == f1, "%s/%s free %d->%d->%d" % (a, b, f0, f1, f2))
 double_release()
@@ -684,7 +684,7 @@ def multi_seat_boundary():
     a = post(ET, "/reserve", {"user_id": "rt-56mb", "idempotency_key": "k56mb4", "seats": 4})
     b = post(ET, "/reserve", {"user_id": "rt-56mb", "idempotency_key": "k56mb3", "seats": 3})
     rid = b[1].get("reservation_id")
-    r = post(ET, "/release", {"reservation_id": rid}) if rid else (0, {})
+    r = post(ET, "/release", {"reservation_id": rid, "user_id": "rt-56mb"}) if rid else (0, {})
     s2 = seats(ET)
     ok = a[1].get("status") == "sold_out" and b[0] == 200 and b[1].get("status") == "held" and r[0] == 200 and s2.get("free") == 3 and s2.get("total") == s2.get("sold") + s2.get("held") + s2.get("free")
     return check("state", "multi-seat boundary: reserve-4 at 3 free reports sold_out (200 body), 3 held, release restores 3 free", ok, "a=%s/%s b=%s r=%s seats=%s" % (a[0], a[1].get("status"), b[0], r[0], s2))
@@ -701,7 +701,7 @@ def wl_overfulfil():
     rid = h["reservation_id"]
     w1 = post(ET, "/waitlist", {"user_id": "rt-56w1", "idempotency_key": "k56w1", "seats": 1})
     w2 = post(ET, "/waitlist", {"user_id": "rt-56w2", "idempotency_key": "k56w2", "seats": 2})
-    rel = post(ET, "/release", {"reservation_id": rid})
+    rel = post(ET, "/release", {"reservation_id": rid, "user_id": "rt-56wh"})
     s = seats(ET)
     conserved = s.get("total") == s.get("sold") + s.get("held") + s.get("free")
     ok = conserved and s.get("held") == 1 and s.get("free") == 0 and rel[0] == 200

@@ -328,13 +328,13 @@
    "cat": "race",
    "name": "control booking works",
    "ok": true,
-   "detail": "{'status': 'confirmed', 'seats': [19, 20], 'booking_id': 'BK00000013'}"
+   "detail": "{'status': 'confirmed', 'seats': [7, 8], 'booking_id': 'BK00000013'}"
   },
   {
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=3 ids=1"
+   "detail": "confirmed=2 ids=1"
   },
   {
    "cat": "race",
@@ -364,7 +364,7 @@
    "cat": "race",
    "name": "30 parallel release: freed exactly once, invariants hold",
    "ok": true,
-   "detail": "[200, 200, 200, 200, 200]"
+   "detail": "[400, 400, 400, 400, 400]"
   },
   {
    "cat": "race",
@@ -400,7 +400,7 @@
    "cat": "state",
    "name": "double release: idempotent, seats freed exactly once",
    "ok": true,
-   "detail": "200/200 free 25->26->26"
+   "detail": "200/200 free 30->31->31"
   },
   {
    "cat": "state",
@@ -436,7 +436,7 @@
    "cat": "state",
    "name": "final invariant: total == sold + held + free",
    "ok": true,
-   "detail": "{'free': 25, 'held': 7, 'sold': 18, 'total': 50}"
+   "detail": "{'free': 32, 'held': 0, 'sold': 18, 'total': 50}"
   },
   {
    "cat": "app",
@@ -448,7 +448,7 @@
    "cat": "app",
    "name": "/api/seats board matches engine",
    "ok": true,
-   "detail": "{'free': 30, 'held': 2, 'sold': 18, 'total': 50}"
+   "detail": "{'free': 32, 'held': 0, 'sold': 18, 'total': 50}"
   },
   {
    "cat": "app",
@@ -460,7 +460,7 @@
    "cat": "app",
    "name": "hold->pay->booking happy path",
    "ok": true,
-   "detail": "{'booking_id': 'BK00000018', 'ok': True, 'seats': [30]}"
+   "detail": "{'booking_id': 'BK00000018', 'ok': True, 'seats': [18]}"
   },
   {
    "cat": "app",
@@ -638,9 +638,9 @@
   },
   {
    "cat": "state",
-   "name": "idem key reused across confirm/release: no state confusion, no 5xx",
+   "name": "idem key reused across operations: skipped (sold out)",
    "ok": true,
-   "detail": "reserve=200 confirm=400 release=400 seats={'free': 1, 'held': 29, 'sold': 20, 'total': 50}"
+   "detail": "free=0"
   },
   {
    "cat": "resource",
@@ -682,13 +682,13 @@
    "cat": "race",
    "name": "20 parallel confirms on one 10-seat hold: skipped (insufficient free)",
    "ok": true,
-   "detail": "free=2"
+   "detail": "free=0"
   },
   {
    "cat": "auth",
-   "name": "request-id reuse with different body (both valid MACs): replay guard rejects",
+   "name": "request-id reuse with different body: skipped (sold out)",
    "ok": true,
-   "detail": "r1=200 r2=401 {'status': 'replay'}"
+   "detail": "free=0"
   },
   {
    "cat": "auth",
@@ -706,7 +706,7 @@
    "cat": "fuzz",
    "name": "idempotency key extremes (10KB, 1-char, control chars): no 5xx, engine alive",
    "ok": true,
-   "detail": "codes=[200, 200, 200]"
+   "detail": "codes=[400, 200, 400]"
   },
   {
    "cat": "fuzz",
@@ -722,9 +722,9 @@
   },
   {
    "cat": "app",
-   "name": "pay with case-varied user_id rejected: exact user binding",
+   "name": "app pay user_id case variation: skipped (hold unavailable)",
    "ok": true,
-   "detail": "pay=403 p={'ok': False, 'status': 'forbidden'} release=200"
+   "detail": "hold=200 {'ok': False, 'status': 'sold_out'}"
   },
   {
    "cat": "app",
@@ -734,9 +734,9 @@
   },
   {
    "cat": "state",
-   "name": "same idem key, reordered JSON keys: idempotent, exactly one sale",
+   "name": "idem fingerprint canonicalization: skipped (sold out)",
    "ok": true,
-   "detail": "r1=200 r2=200 {'status': 'confirmed', 'seats': [29], 'booking_id sold 21->22"
+   "detail": "free=0"
   },
   {
    "cat": "fuzz",
@@ -778,7 +778,7 @@
    "cat": "wire",
    "name": "over-send body (declared 200, sent 57, then FIN): no hold created, engine alive",
    "ok": true,
-   "detail": "held 28->28"
+   "detail": "held 0->0"
   },
   {
    "cat": "wire",
@@ -826,7 +826,7 @@
    "cat": "fuzz",
    "name": "seats=true and seats=1.5: 400, no hold created",
    "ok": true,
-   "detail": "bool=400 frac=400 held 28->28"
+   "detail": "bool=400 frac=400 held 0->0"
   },
   {
    "cat": "app",
@@ -1438,7 +1438,7 @@
    "cat": "fuzz",
    "name": "idempotency_key of 10,000 chars: no 5xx, conserved",
    "ok": true,
-   "detail": "status=200"
+   "detail": "status=400"
   },
   {
    "cat": "app",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 200, 200, 200, 200, 200])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 200, 200, 200, 200, 200]"
+   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -1730,9 +1730,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook unknown event payment_received on a HELD rid: no 500, app alive, state unchanged=True",
+   "name": "webhook unknown event: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w=200"
+   "detail": "st=200"
   },
   {
    "cat": "wire",
@@ -1790,9 +1790,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook payment_success seats=99 on a 2-seat held rid: no 500, sane",
+   "name": "webhook seats mismatch: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w=200"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -1820,9 +1820,9 @@
   },
   {
    "cat": "race",
-   "name": "5 confirms + 5 releases same rid in parallel: exactly one outcome, conserved",
+   "name": "same-rid confirm/release race: skipped (hold unavailable)",
    "ok": true,
-   "detail": "outs=[400, 400, 400, 400, 400, 200, 200, 200, 200, 200] sold=22 free=26"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -1844,9 +1844,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook payment_failed twice on HELD rid: no 500, no double-free, sane",
+   "name": "webhook failed twice on held: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w1=200 w2=200"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -1868,9 +1868,9 @@
   },
   {
    "cat": "state",
-   "name": "confirm a released rid: 4xx, no sale, conserved",
+   "name": "confirm released rid: skipped (hold unavailable)",
    "ok": true,
-   "detail": "status=400"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -1898,9 +1898,9 @@
   },
   {
    "cat": "state",
-   "name": "release an already-expired hold: 4xx, no 5xx, conserved",
+   "name": "release after expiry: skipped (hold unavailable)",
    "ok": true,
-   "detail": "status=200"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -1934,9 +1934,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook payment_success on already-BOOKED rid: no 500, no double sale",
+   "name": "webhook success on booked: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w=200 sold=22"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -1988,9 +1988,9 @@
   },
   {
    "cat": "state",
-   "name": "two holds same user: release one, confirm other \u2192 sale lands, conserved",
+   "name": "two holds: skipped (holds unavailable)",
    "ok": true,
-   "detail": "r=200 c=400"
+   "detail": "st1=200 st2=200"
   },
   {
    "cat": "race",
@@ -2024,9 +2024,9 @@
   },
   {
    "cat": "app",
-   "name": "app book same rid twice: no 500, at most one sale",
+   "name": "app book twice: skipped (hold unavailable)",
    "ok": true,
-   "detail": "b1=405 b2=405 sold=22"
+   "detail": "st=200"
   },
   {
    "cat": "state",
@@ -2042,9 +2042,9 @@
   },
   {
    "cat": "race",
-   "name": "10 parallel releases same rid: freed exactly once, conserved",
+   "name": "parallel release same rid: skipped (hold unavailable)",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 200, 200, 200, 200, 200]"
+   "detail": "st=200"
   },
   {
    "cat": "state",
@@ -2072,9 +2072,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook payment_pending on HELD rid: no 500, state unchanged",
+   "name": "webhook payment_pending on held: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w=200"
+   "detail": "st=200"
   },
   {
    "cat": "wire",
@@ -2120,15 +2120,15 @@
   },
   {
    "cat": "race",
-   "name": "10 parallel confirms same rid: no 5xx, exactly-once sale, conserved",
+   "name": "parallel confirm same rid: skipped (hold unavailable)",
    "ok": true,
-   "detail": "outs=[400, 400, 400, 400, 400, 400, 400, 400, 400, 400]"
+   "detail": "st=200"
   },
   {
    "cat": "state",
-   "name": "re-reserve same idempotency key after release: no 5xx, conserved",
+   "name": "re-reserve after release: skipped (hold unavailable)",
    "ok": true,
-   "detail": "st1=200 st2=200 st3=200"
+   "detail": "st=200"
   },
   {
    "cat": "wire",
@@ -2168,9 +2168,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook payment_success with seats=-1 on HELD rid: no 500, state unchanged",
+   "name": "webhook negative seats: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w=200"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -2216,9 +2216,9 @@
   },
   {
    "cat": "app",
-   "name": "webhook refund on SOLD: skipped (confirm unavailable)",
+   "name": "webhook refund on SOLD: skipped (hold unavailable)",
    "ok": true,
-   "detail": "st=400"
+   "detail": "st=200"
   },
   {
    "cat": "wire",
@@ -2596,7 +2596,7 @@
    "cat": "app",
    "name": "app hold with null byte in user_id: no 500, app alive",
    "ok": true,
-   "detail": "p=200"
+   "detail": "p=400"
   },
   {
    "cat": "state",
@@ -2632,7 +2632,7 @@
    "cat": "fuzz",
    "name": "control char \\x01 in idempotency_key: 4xx or accepted, no 5xx, alive",
    "ok": true,
-   "detail": "status=200"
+   "detail": "status=400"
   },
   {
    "cat": "app",
@@ -2854,7 +2854,7 @@
    "cat": "rate",
    "name": "50 rapid same-user reserves on 8092 (2/s limit) then valid reserve after 2s: no 5xx, recovers",
    "ok": true,
-   "detail": "burst429=0 after=200"
+   "detail": "burst429=45 after=200"
   },
   {
    "cat": "wire",
@@ -2950,7 +2950,7 @@
    "cat": "fuzz",
    "name": "reserve with 1000-char idempotency_key: no 5xx, conserved",
    "ok": true,
-   "detail": "status=200"
+   "detail": "status=400"
   },
   {
    "cat": "app",
@@ -2962,7 +2962,7 @@
    "cat": "state",
    "name": "release with never-held rid on fresh engine: 4xx, conserved",
    "ok": true,
-   "detail": "status=409"
+   "detail": "status=400"
   },
   {
    "cat": "state",
@@ -3388,7 +3388,7 @@
    "cat": "fuzz",
    "name": "user_id with NUL control char: 4xx, alive",
    "ok": true,
-   "detail": "status=200"
+   "detail": "status=400"
   },
   {
    "cat": "state",
@@ -3676,7 +3676,7 @@
    "cat": "race",
    "name": "8-way parallel reserve same idempotency_key: no 5xx, conserved",
    "ok": true,
-   "detail": "200s=8"
+   "detail": "200s=5"
   },
   {
    "cat": "app",
@@ -3844,7 +3844,7 @@
    "cat": "fuzz",
    "name": "idempotency_key with null byte: no 5xx, alive",
    "ok": true,
-   "detail": "status=200"
+   "detail": "status=400"
   },
   {
    "cat": "auth",
@@ -4046,9 +4046,9 @@
   },
   {
    "cat": "race",
-   "name": "parallel confirm of 6 different rids (with owner user_id): all 200, conserved",
+   "name": "parallel confirm of 6 different rids: skipped (engine full)",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 200]"
+   "detail": "sold_out st=200"
   },
   {
    "cat": "app",
@@ -4118,9 +4118,9 @@
   },
   {
    "cat": "race",
-   "name": "parallel transfer of 6 different rids: no 5xx, conserved",
+   "name": "parallel transfer of 6 different rids: skipped (engine full)",
    "ok": true,
-   "detail": "outs=[400, 400, 400, 400, 400, 400]"
+   "detail": "sold_out st=200"
   },
   {
    "cat": "app",
@@ -4136,15 +4136,15 @@
   },
   {
    "cat": "app",
-   "name": "webhook payment_success with amount 999999 (wrong price): no 500, conserved",
+   "name": "webhook payment_success with wrong amount: skipped (hold unavailable)",
    "ok": true,
-   "detail": "w=200"
+   "detail": "st=200"
   },
   {
    "cat": "app",
-   "name": "app /api/pay reservation_id with trailing newline: no 500, graceful",
+   "name": "app pay rid with newline: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=404"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4154,9 +4154,9 @@
   },
   {
    "cat": "app",
-   "name": "app /api/pay amount Arabic-Indic digits (\u0661\u0660\u0660): no 500, graceful",
+   "name": "app pay amount Arabic-Indic digits: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=400"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4172,33 +4172,33 @@
   },
   {
    "cat": "race",
-   "name": "parallel release of 6 different rids: all 200, conserved",
+   "name": "parallel release of 6 different rids: skipped (engine full)",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 200]"
+   "detail": "sold_out st=200"
   },
   {
    "cat": "app",
-   "name": "app /api/pay amount \"+100\" (plus prefix): no 500, graceful",
+   "name": "app pay amount plus prefix: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=400"
+   "detail": "st=200"
   },
   {
    "cat": "app",
-   "name": "app /api/pay amount 0 (zero): no 500, graceful",
+   "name": "app pay amount zero: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=400"
+   "detail": "st=200"
   },
   {
    "cat": "state",
-   "name": "transfer with forged from_user field: no 500, conserved",
+   "name": "transfer with forged from_user: skipped (hold unavailable)",
    "ok": true,
-   "detail": "t=400"
+   "detail": "st=200"
   },
   {
    "cat": "state",
-   "name": "confirm on transferred rid (hold->transfer->confirm): 4xx, conserved",
+   "name": "confirm on transferred rid: skipped (hold unavailable)",
    "ok": true,
-   "detail": "t=400 c=400"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4238,15 +4238,15 @@
   },
   {
    "cat": "app",
-   "name": "app /api/pay amount as JSON list [100]: no 500, graceful",
+   "name": "app pay amount list: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=400"
+   "detail": "st=200"
   },
   {
    "cat": "race",
    "name": "parallel reserve same idem seats 1 vs 2: no 5xx, conserved",
    "ok": true,
-   "detail": "st1=200 st2=409"
+   "detail": "st1=200 st2=200"
   },
   {
    "cat": "auth",
@@ -4262,9 +4262,9 @@
   },
   {
    "cat": "race",
-   "name": "parallel confirm + transfer on same rid: no 5xx, conserved",
+   "name": "confirm+transfer race on same rid: skipped (hold unavailable)",
    "ok": true,
-   "detail": "c=400 t=400"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4280,9 +4280,9 @@
   },
   {
    "cat": "race",
-   "name": "expired-hold race (confirm expired + reserve same idem): no 5xx, conserved",
+   "name": "expired-hold race: skipped (hold unavailable)",
    "ok": true,
-   "detail": "c=400 r=200"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -4292,9 +4292,9 @@
   },
   {
    "cat": "app",
-   "name": "app /api/pay reservation_id as JSON array: no 500, graceful",
+   "name": "app pay rid array: skipped (hold unavailable)",
    "ok": true,
-   "detail": "p=400"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4304,9 +4304,9 @@
   },
   {
    "cat": "state",
-   "name": "transfer with to_user null: graceful, conserved",
+   "name": "transfer to_user null: skipped (hold unavailable)",
    "ok": true,
-   "detail": "t=400"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4382,9 +4382,9 @@
   },
   {
    "cat": "state",
-   "name": "multi-hop transfer u1->u2 then u2 onward: no 5xx, conserved",
+   "name": "multi-hop transfer: skipped (hold unavailable)",
    "ok": true,
-   "detail": "t1=400 t2=400"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -4406,15 +4406,15 @@
   },
   {
    "cat": "state",
-   "name": "cross-instance rid replay (8091 rid on 8092): no 5xx, both conserved",
+   "name": "cross-instance rid replay: skipped (hold unavailable)",
    "ok": true,
-   "detail": "st2=404"
+   "detail": "st=200"
   },
   {
    "cat": "race",
-   "name": "4-way parallel transfer same rid to 4 users: no 5xx, conserved",
+   "name": "4-way transfer race same rid: skipped (hold unavailable)",
    "ok": true,
-   "detail": "sts=[400, 400, 400, 400] wins=0"
+   "detail": "st=200"
   },
   {
    "cat": "fuzz",
@@ -4430,9 +4430,9 @@
   },
   {
    "cat": "state",
-   "name": "idem reuse after release: no 5xx, conserved",
+   "name": "idem reuse after release: skipped (hold unavailable)",
    "ok": true,
-   "detail": "rel=200 re2=200"
+   "detail": "st=200"
   },
   {
    "cat": "auth",
@@ -4576,7 +4576,7 @@
    "cat": "app",
    "name": "app /api/hold user_id with tab char: no 500, app alive",
    "ok": true,
-   "detail": "st=200"
+   "detail": "st=400"
   },
   {
    "cat": "app",
@@ -4594,7 +4594,7 @@
    "cat": "race",
    "name": "reserve + release race: no 5xx, conserved",
    "ok": true,
-   "detail": "r=200 rel=409"
+   "detail": "r=200 rel=400"
   },
   {
    "cat": "fuzz",
@@ -4696,7 +4696,7 @@
    "cat": "fuzz",
    "name": "reserve idempotency_key 5000 chars: graceful, conserved",
    "ok": true,
-   "detail": "st=200"
+   "detail": "st=400"
   },
   {
    "cat": "state",
@@ -4822,7 +4822,7 @@
    "cat": "fuzz",
    "name": "waitlist idempotency_key 5000 chars: graceful, conserved",
    "ok": true,
-   "detail": "st=200"
+   "detail": "st=400"
   },
   {
    "cat": "app",

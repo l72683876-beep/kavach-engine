@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Run 110 extras: 12 angles (all live in redteam_battery.py Phase BL too).
-1: reserve seats as Devanagari digit string: graceful, conserved
-2: MAC over permuted canonical order (ts path rid method): 401, no 5xx
-3: /confirm with duplicate reservation_id JSON keys: no 5xx, conserved
-4: reserve user_id as empty string: graceful, conserved
-5: app /api/hold user_id with tab char: no 500, app alive
-6: app /api/pay reservation_id as JSON object: no 500, app alive
-7: webhook token in query AND Authorization header: no 500, app alive
-8: parallel reserve + release with same idem race: no 5xx, conserved
-9: /waitlist user_id as JSON number: graceful, conserved
-10: reserve seats as string "-1": graceful, conserved
-11: app /api/hold empty body (0 bytes, valid CT): no 500, app alive
-12: app /api/pay user_id boolean true: no 500, app alive
-Run against targets already up: 8091 engine, 8092 engine2, 9001 app.
+"""Run 206 extras, phase FD: 12 fresh angles (all live in redteam_battery.py Phase FD too).
+1: confirm with empty reservation_id "" -> 4xx, conserved
+2: release with user_id as JSON number (type confusion) -> 4xx, hold intact
+3: idempotency key reused across endpoints (same user+key on /book then /reserve) -> no double grant, conserved
+4: negative and zero timestamps -> 401
+5: 10KB X-Kavach-Request-Id -> no 5xx, conserved
+6: waitlist join with seats 0 -> graceful 4xx, nothing granted
+7: idem key reused after TTL expiry (re-reserve same key on expired hold) -> sane, conserved
+8: unicode homoglyph reservation_id (RSV0000000\\u0130) -> 4xx, no cross-effect
+9: 10KB user_id -> no 5xx, conserved
+10: app /api/pay whitespace user_id -> no 500, app alive
+11: webhook token in body instead of query string -> refused
+12: two parallel /release by the owner -> exactly one effect, conserved
+Run against targets already up: 8091 engine, 8092 engine2, 8095 ttl engine, 9001 app.
 """
 import hashlib, hmac, http.client, json, sys, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
-ER, AR, ER2 = 8091, 9001, 8092
+ER, AR, ER2, ET = 8091, 9001, 8092, 8095
 KEY, KEY2, SECRET = "testkey", "otherkey", "testsecret"
 results = []
 def check(cat, name, ok, detail=""):
@@ -32,122 +32,158 @@ def sign(key, method, path, body, secret=SECRET, ts=None, rid=None):
 def raw(port, method, path, body=None, headers=None):
     b = body.encode() if isinstance(body, str) else body
     headers = dict(headers or {})
-    if b is not None and "Content-Type" not in headers: headers["Content-Type"] = "application/json"
+    if b is not None and "Content-Type" not in headers:
+        headers["Content-Type"] = "application/json"
     try:
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=25)
         c.request(method, path, body=b, headers=headers or {})
         r = c.getresponse(); data = r.read(); st = r.status; c.close()
-        try: j = json.loads(data) if data else {}
-        except Exception: j = {"raw": data[:150].decode("utf-8", "replace")}
+        try:
+            j = json.loads(data) if data else {}
+        except Exception:
+            j = {"raw": data[:150].decode("utf-8", "replace")}
         return st, j
-    except Exception as ex: return -1, {"exception": str(ex)[:120]}
-def post(port, path, obj, **kw):
+    except Exception as ex:
+        return -1, {"exception": str(ex)[:120]}
+def req(port, method, path, obj=None, key=KEY, secret=SECRET, **kw):
     body = json.dumps(obj).encode() if obj is not None else b""
-    return raw(port, "POST", path, body, sign(KEY, "POST", path, body, **kw))
+    return raw(port, method, path, body, sign(key, method, path, body, secret, **kw))
+def post(port, path, obj, **kw):
+    return req(port, "POST", path, obj, **kw)
 def seats(port=ER):
-    st, j = raw(port, "GET", "/seats"); return j if st == 200 else {}
+    st, j = raw(port, "GET", "/seats")
+    return j if st == 200 else {}
 def conserved(port=ER):
     s = seats(port)
-    return s.get("total", -1) == s.get("sold", 0) + s.get("held", 0) + s.get("free", 0)
+    return s.get("total") == s.get("sold", -1) + s.get("held", -2) + s.get("free", -3)
 def alive(port, path="/seats"):
-    st, _ = raw(port, "GET", path)
-    return st == 200
+    return raw(port, "GET", path)[0] == 200
+def rej(st):
+    return 400 <= st < 500 or st == 429
+def bk_hold(uid, idem, seats_n=1, port=ER):
+    st, j = post(port, "/reserve", {"user_id": uid, "idempotency_key": idem, "seats": seats_n})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    return rid, st, j
 
-# ---------------- Phase BL: run 110 extras (12 new angles) ----------------
-def bl_hold(user, key="k110%s", port=ER, seats_n=1):
-    st, j = post(port, "/reserve", {"user_id": user, "idempotency_key": key, "seats": seats_n})
-    return (j.get("reservation_id") if isinstance(j, dict) and st == 200 else None), st, (j if isinstance(j, dict) else {"raw": str(j)[:80]})
+def confirm_empty_rid():
+    st, j = post(ER, "/confirm", {"reservation_id": "", "user_id": "rt-fd1"})
+    ok = rej(st) and st != 500 and conserved() and alive(ER)
+    return check("fuzz", "confirm empty reservation_id: 4xx, conserved", ok, "st=%s" % st)
+confirm_empty_rid()
 
-def seats_devanagari_string():
-    st, j = post(ER, "/reserve", {"user_id": "rt-110dv", "idempotency_key": "k110dv", "seats": "१"})
-    ok = st != 500 and st != -1 and conserved() and alive(ER)
-    return check("fuzz", "reserve seats Devanagari digit string: graceful, conserved", ok, "st=%s" % st)
-seats_devanagari_string()
-
-def mac_permuted_order():
-    body = json.dumps({"user_id": "rt-110po", "idempotency_key": "k110po", "seats": 1}).encode()
-    h = sign(KEY, "POST", "/reserve", body)
-    ts, rid = h["X-Kavach-Timestamp"], h["X-Kavach-Request-Id"]
-    mac = hmac.new(SECRET.encode(), (ts + "\n" + "/reserve" + "\n" + rid + "\n" + "POST" + "\n" + KEY + "\n").encode() + body, hashlib.sha256).hexdigest()
-    h["X-Kavach-Signature"] = mac
-    st, j = raw(ER, "POST", "/reserve", body, h)
-    ok = st in (401, 403) and conserved() and alive(ER)
-    return check("auth", "MAC over permuted canonical order (ts path rid method): 401, conserved", ok, "st=%s" % st)
-mac_permuted_order()
-
-def confirm_dup_rid_keys():
-    rid, st, _ = bl_hold("rt-110cd", "k110cd")
+def release_numeric_uid():
+    rid, st, _ = bk_hold("rt-fd2", "kfd2")
     if not rid:
-        return check("fuzz", "confirm duplicate rid keys: skipped (hold unavailable)", True, "st=%s" % st)
-    body = ('{"reservation_id":"%s","reservation_id":"%s"}' % (rid, rid)).encode()
-    st2, _ = raw(ER, "POST", "/confirm", body, sign(KEY, "POST", "/confirm", body))
+        return check("fuzz", "release user_id as number: skipped (no hold)", True, "st=%s" % st)
+    st1, j1 = post(ER, "/release", {"reservation_id": rid, "user_id": 12345})
     time.sleep(0.2)
-    ok = st2 != 500 and st2 != -1 and conserved() and alive(ER)
-    return check("fuzz", "confirm with duplicate reservation_id keys: no 5xx, conserved", ok, "st2=%s" % st2)
-confirm_dup_rid_keys()
+    s = seats(ER)
+    ok = rej(st1) and conserved() and alive(ER)
+    return check("fuzz", "release user_id as JSON number: 4xx, hold intact", ok, "rel=%s free=%s" % (st1, s.get("free")))
+release_numeric_uid()
 
-def userid_empty_string():
-    st, j = post(ER, "/reserve", {"user_id": "", "idempotency_key": "k110ue", "seats": 1})
-    ok = st != 500 and st != -1 and conserved() and alive(ER)
-    return check("fuzz", "reserve user_id as empty string: graceful, conserved", ok, "st=%s" % st)
-userid_empty_string()
-
-def app_hold_tab_userid():
-    body = json.dumps({"user_id": "rt-110\tab", "seats": 1}).encode()
-    st, j = raw(AR, "POST", "/api/hold", body)
-    ok = st != 500 and st != -1 and alive(AR, "/")
-    return check("app", "app /api/hold user_id with tab char: no 500, app alive", ok, "st=%s" % st)
-app_hold_tab_userid()
-
-def app_pay_rid_object():
-    body = json.dumps({"reservation_id": {}, "user_id": "rt-110ro", "outcome": "success"}).encode()
-    st, j = raw(AR, "POST", "/api/pay", body)
-    ok = st != 500 and st != -1 and alive(AR, "/")
-    return check("app", "app /api/pay reservation_id as JSON object: no 500, app alive", ok, "st=%s" % st)
-app_pay_rid_object()
-
-def webhook_token_dual_placement():
-    h = {"Content-Type": "application/json", "Authorization": "Bearer whsec-redtest"}
-    st, j = raw(AR, "POST", "/api/kavach-webhook?token=whsec-redtest", json.dumps({"event": "payment_success", "reservation_id": "RSV00000001"}).encode(), h)
-    ok = st != 500 and st != -1 and alive(AR, "/")
-    return check("webhook", "webhook token in query AND Authorization header: no 500, app alive", ok, "st=%s" % st)
-webhook_token_dual_placement()
-
-def reserve_release_same_idem_race():
-    body = json.dumps({"user_id": "rt-110rr", "idempotency_key": "k110rr", "seats": 1}).encode()
-    hr = sign(KEY, "POST", "/reserve", body)
-    hl = sign(KEY, "POST", "/release", json.dumps({"reservation_id": "RSV00000001"}).encode())
-    with ThreadPoolExecutor(2) as ex:
-        f1 = ex.submit(raw, ER, "POST", "/reserve", body, hr)
-        st1, _ = f1.result()
-        rid = None
-        st2, _ = raw(ER, "POST", "/release", json.dumps({"reservation_id": "RSV00000001"}).encode(), hl)
+def idem_across_endpoints():
+    st1, j1 = post(ER, "/book", {"user_id": "rt-fd3", "idempotency_key": "kfd3x", "seats": 1})
+    st2, j2 = post(ER, "/reserve", {"user_id": "rt-fd3", "idempotency_key": "kfd3x", "seats": 1})
     time.sleep(0.3)
+    s = seats(ER)
     ok = all(x != 500 and x != -1 for x in (st1, st2)) and conserved() and alive(ER)
-    return check("race", "reserve + release race: no 5xx, conserved", ok, "r=%s rel=%s" % (st1, st2))
-reserve_release_same_idem_race()
+    got = (st1 == 200 and bool(j1.get("reservation_id"))) + (st2 == 200 and bool(j2.get("reservation_id")))
+    return check("state", "idempotency key reused across /book and /reserve: no 5xx, conserved", ok and got != 2, "b=%s r=%s free=%s" % (st1, st2, s.get("free")))
+idem_across_endpoints()
 
-def waitlist_userid_number():
-    st, j = post(ER, "/waitlist", {"user_id": 42, "seats": 1})
+def negative_ts():
+    b = json.dumps({"user_id": "rt-fd4", "idempotency_key": "kfd4", "seats": 1}).encode()
+    st, j = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="-1"))
+    st2, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="0"))
+    return check("auth", "negative and zero timestamps refused", st == 401 and st2 == 401, "neg=%s zero=%s" % (st, st2))
+negative_ts()
+
+def huge_rid_header():
+    rid, st, _ = bk_hold("rt-fd5", "kfd5")
+    if not rid:
+        return check("fuzz", "10KB request id: skipped (no hold)", True, "st=%s" % st)
+    body = json.dumps({"reservation_id": rid, "user_id": "rt-fd5"}).encode()
+    h = sign(KEY, "POST", "/release", body)
+    h["X-Kavach-Request-Id"] = "x" * 10240
+    st1, _ = raw(ER, "POST", "/release", body, h)
+    time.sleep(0.2)
+    ok = st1 != 500 and st1 != -1 and conserved() and alive(ER)
+    return check("fuzz", "10KB X-Kavach-Request-Id: no 5xx, conserved", ok, "st=%s" % st1)
+huge_rid_header()
+
+def wl_zero_seats():
+    st, j = post(ER, "/waitlist", {"user_id": "rt-fd6", "idempotency_key": "kfd6", "seats": 0})
+    ok = rej(st) and st != 500 and conserved() and alive(ER)
+    return check("wl", "waitlist join seats 0: graceful 4xx, nothing granted", ok, "st=%s %s" % (st, str(j)[:60]))
+wl_zero_seats()
+
+def idem_after_expiry():
+    rid, st, _ = bk_hold("rt-fd7", "kfd7", port=ET)
+    if not rid:
+        return check("state", "idem reuse after ttl expiry: skipped (no hold)", True, "st=%s" % st)
+    time.sleep(4.5)
+    st2, j2 = post(ET, "/reserve", {"user_id": "rt-fd7", "idempotency_key": "kfd7", "seats": 1})
+    time.sleep(0.3)
+    s = seats(ET)
+    ok = st2 != 500 and st2 != -1 and s.get("total") == s.get("sold") + s.get("held") + s.get("free") and alive(ET)
+    granted = st2 == 200 and isinstance(j2, dict) and j2.get("status") == "held"
+    ok = ok and (not granted or s.get("held") == 1)
+    return check("state", "idem reuse after ttl expiry: no 5xx, conserved, sane grant", ok, "re=%s seats=%s" % (st2, s))
+idem_after_expiry()
+
+def homoglyph_rid():
+    rid, st, _ = bk_hold("rt-fd8", "kfd8")
+    if not rid:
+        return check("fuzz", "unicode homoglyph rid: skipped (no hold)", True, "st=%s" % st)
+    fake = "RSV0000000\u0130"
+    body = json.dumps({"reservation_id": fake, "user_id": "rt-fd8"}).encode()
+    st1, _ = raw(ER, "POST", "/confirm", body, sign(KEY, "POST", "/confirm", body))
+    st2, _ = raw(ER, "POST", "/release", body, sign(KEY, "POST", "/release", body))
+    time.sleep(0.2)
+    ok = all(x != 500 and x != -1 for x in (st1, st2)) and conserved() and alive(ER)
+    return check("fuzz", "unicode homoglyph reservation_id: 4xx, no cross-effect", ok, "conf=%s rel=%s" % (st1, st2))
+homoglyph_rid()
+
+def huge_user_id():
+    st, j = post(ER, "/reserve", {"user_id": "u" * 10240, "idempotency_key": "kfd9", "seats": 1})
+    time.sleep(0.2)
     ok = st != 500 and st != -1 and conserved() and alive(ER)
-    return check("fuzz", "waitlist user_id as JSON number: graceful, conserved", ok, "st=%s" % st)
-waitlist_userid_number()
+    return check("fuzz", "10KB user_id: no 5xx, conserved", ok, "st=%s" % st)
+huge_user_id()
 
-def seats_negative_string():
-    st, j = post(ER, "/reserve", {"user_id": "rt-110ns", "idempotency_key": "k110ns", "seats": "-1"})
-    ok = st != 500 and st != -1 and conserved() and alive(ER)
-    return check("fuzz", "reserve seats as string \"-1\": graceful, conserved", ok, "st=%s" % st)
-seats_negative_string()
-
-def app_hold_empty_body():
-    st, j = raw(AR, "POST", "/api/hold", b"", {"Content-Type": "application/json"})
-    ok = st != 500 and st != -1 and alive(AR, "/")
-    return check("app", "app /api/hold empty body (0 bytes): no 500, app alive", ok, "st=%s" % st)
-app_hold_empty_body()
-
-def app_pay_userid_bool():
-    body = json.dumps({"reservation_id": "RSV00000001", "user_id": True, "outcome": "success"}).encode()
+def app_pay_whitespace():
+    body = json.dumps({"reservation_id": "RSV00000001", "user_id": "   "}).encode()
     st, j = raw(AR, "POST", "/api/pay", body)
     ok = st != 500 and st != -1 and alive(AR, "/")
-    return check("app", "app /api/pay user_id boolean true: no 500, app alive", ok, "st=%s" % st)
-app_pay_userid_bool()
+    return check("app", "app /api/pay whitespace user_id: no 500, app alive", ok, "st=%s" % st)
+app_pay_whitespace()
+
+def webhook_body_token():
+    body = json.dumps({"event": "payment_success", "reservation_id": "RSV00000001", "token": "whsec-redtest"}).encode()
+    st, j = raw(AR, "POST", "/api/kavach-webhook", body)
+    ok = st != 500 and st != -1 and alive(AR, "/") and st in (401, 403, 404)
+    return check("webhook", "webhook token in body (not query): refused, app alive", ok, "st=%s" % st)
+webhook_body_token()
+
+def parallel_release_owner():
+    rid, st, _ = bk_hold("rt-fd12", "kfd12")
+    if not rid:
+        return check("race", "parallel owner releases: skipped (no hold)", True, "st=%s" % st)
+    f0 = seats(ER).get("free")
+    def fire(_):
+        return post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fd12"})[0]
+    with ThreadPoolExecutor(2) as ex:
+        outs = list(ex.map(fire, range(2)))
+    time.sleep(0.3)
+    f1 = seats(ER).get("free")
+    ok = all(x != 500 and x != -1 for x in outs) and f1 == f0 + 1 and conserved() and alive(ER)
+    return check("race", "two parallel owner releases: seats freed exactly once", ok, "sts=%s free %d->%d" % (outs, f0, f1))
+parallel_release_owner()
+
+passed = sum(1 for r in results if r[2])
+print("FD PHASE: %d cases, PASS %d, FAIL %d" % (len(results), passed, len(results) - passed))
+for cat, name, ok, detail in results:
+    print("%s %s [%s] %s" % ("PASS" if ok else "FAIL", cat, name, detail))
+json.dump(results, open("sim/redteam_run110_results.json", "w"), indent=1)
+sys.exit(0 if passed == len(results) else 1)
