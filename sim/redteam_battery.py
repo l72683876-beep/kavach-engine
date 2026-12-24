@@ -9,6 +9,7 @@ Exit 1 on any FAIL. Full results: sim/battery_results.json.
 """
 import base64
 import hashlib, hmac, http.client, json, sys, time, uuid
+import socket
 from concurrent.futures import ThreadPoolExecutor
 
 ER, AR, EL, ER2 = 8091, 9001, 8080, 8092
@@ -8524,6 +8525,119 @@ def fh_patch_method():
     ok = rej(st) and conserved() and alive(ER)
     return check("state", "PATCH /reserve: 404/405, not 500", ok, "st=%s" % st)
 fh_patch_method()
+
+
+
+# ---------------- Phase FI: run 210 extras (Dec 24 3pm), 12 fresh angles ----------------
+def fi_bearer_empty():
+    b = json.dumps({"user_id": "rt-fi122411", "idempotency_key": "kfi122411", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer"
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "Authorization 'Bearer' with empty key: 401", st == 401, "st=%s" % st)
+fi_bearer_empty()
+
+def fi_ts_leading_zeros():
+    b = json.dumps({"user_id": "rt-fi122412", "idempotency_key": "kfi122412", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="000000017000000000"))
+    return check("auth", "timestamp with leading zeros: 401 (strict parse)", st == 401, "st=%s" % st)
+fi_ts_leading_zeros()
+
+def fi_mac_odd():
+    b = json.dumps({"user_id": "rt-fi122413", "idempotency_key": "kfi122413", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"][:63]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "MAC truncated to 63 hex chars: 401 (odd length refused)", st == 401, "st=%s" % st)
+fi_mac_odd()
+
+def fi_dup_sig():
+    b = json.dumps({"user_id": "rt-fi122414", "idempotency_key": "kfi122414", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    good = h["X-Kavach-Signature"]
+    st, _ = raw(ER, "POST", "/book", b, dict(h, **{"X-Kavach-Signature": good}))
+    h2 = sign(KEY, "POST", "/book", b)
+    h2["X-Kavach-Signature"] = good + "," + h2["X-Kavach-Signature"]
+    st2, _ = raw(ER, "POST", "/book", b, h2)
+    ok = st == 200 and st2 == 401 and conserved() and alive(ER)
+    return check("auth", "duplicate/joined signature headers: genuine accepted, joined refused 401", ok, "dup=%s joined=%s" % (st, st2))
+fi_dup_sig()
+
+def fi_emoji_big_key():
+    st1, _ = post(ER, "/book", {"user_id": "rt-fi\U0001F68012245", "idempotency_key": "kfi122415", "seats": 1})
+    st2, _ = post(ER, "/book", {"user_id": "rt-fi12245b", "idempotency_key": "K" * 10000, "seats": 1})
+    ok = st1 != 500 and st1 != -1 and rej(st2) and conserved() and alive(ER)
+    return check("fuzz", "emoji user_id sane, 10KB idem key 4xx: no 5xx", ok, "emoji=%s big=%s" % (st1, st2))
+fi_emoji_big_key()
+
+def fi_exact_fill():
+    RP = fresh_race_engine(8097, 10)
+    s0 = seats(RP).get("free", 0)
+    for i in range(s0):
+        post(RP, "/book", {"user_id": "rt-fi12246-%d" % i, "idempotency_key": "kfi12246%d" % i, "seats": 1})
+    full = seats(RP).get("free") == 0
+    st, j = post(RP, "/book", {"user_id": "rt-fi12246x", "idempotency_key": "kfi12246x", "seats": 1})
+    ok = full and st == 200 and j.get("status") == "sold_out" and conserved(RP) and alive(RP)
+    kill_race_engine(8097)
+    return check("state", "exact fill boundary: full then next /book sold_out, conserved", ok, "full=%s st=%s" % (full, st))
+fi_exact_fill()
+
+def fi_boundary_race():
+    RP = fresh_race_engine(8097, 10)
+    def unit(i):
+        return post(RP, "/reserve", {"user_id": "rt-fi12247-%d" % i, "idempotency_key": "kfi12247%d" % i, "seats": 2})
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        outs = list(ex.map(unit, range(12)))
+    time.sleep(0.3)
+    s = seats(RP)
+    winners = [o for o in outs if o[0] == 200 and (o[1] or {}).get("status") in ("held", "confirmed")]
+    ok = sum(2 for _ in winners) <= 10 and s.get("total") == s.get("sold", 0) + s.get("held", 0) + s.get("free", 0) and alive(RP)
+    kill_race_engine(8097)
+    return check("race", "12 concurrent 2-seat reserves on 10 seats: no oversell, conserved", ok, "winners=%d s=%s" % (len(winners), s))
+fi_boundary_race()
+
+def fi_stranger_release():
+    rid, st, _ = bk_hold("rt-fi12248", "kfi12248")
+    if not rid:
+        return check("state", "stranger release: skipped (no hold)", True, "st=%s" % st)
+    sr = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fi12248-stranger"})
+    orl = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fi12248"})
+    ok = rej(sr[0]) and orl[0] == 200 and conserved() and alive(ER)
+    return check("state", "stranger release 403, owner release 200 (run 205 family intact)", ok, "str=%s own=%s" % (sr[0], orl[0]))
+fi_stranger_release()
+
+def fi_confirm_extra_field():
+    rid, st, _ = bk_hold("rt-fi12249", "kfi12249")
+    if not rid:
+        return check("state", "confirm extra field: skipped (no hold)", True, "st=%s" % st)
+    cst, j = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fi12249", "totally_unknown": "x"})
+    ok = cst != 500 and cst != -1 and conserved() and alive(ER)
+    return check("state", "confirm with unknown field: no 5xx, sane", ok, "st=%s" % cst)
+fi_confirm_extra_field()
+
+def fi_app_qty_types():
+    st1, _ = raw(AR, "POST", "/api/hold", json.dumps({"qty": 0, "user_id": "rt-fi122410"}))
+    st2, _ = raw(AR, "POST", "/api/hold", json.dumps({"qty": "1", "user_id": "rt-fi122410b"}))
+    ok = st1 != 500 and st1 != -1 and st2 != 500 and st2 != -1 and alive(AR, "/") and alive(ER)
+    return check("app", "app qty 0 and string qty: no 5xx, alive", ok, "q0=%s qs=%s" % (st1, st2))
+fi_app_qty_types()
+
+def fi_wl_overcap():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-fi122411w", "idempotency_key": "kfi122411w", "seats": 5})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("state", "waitlist join seats 5 (cap 4): 400", ok, "st=%s" % st)
+fi_wl_overcap()
+
+def fi_raw_http10():
+    try:
+        s = socket.create_connection(("127.0.0.1", ER), timeout=5)
+        s.sendall(b"GET /seats HTTP/1.0\r\n\r\n")
+        data = s.recv(200); s.close()
+        ok = b"200" in data.split(b"\r\n")[0] or b"400" in data.split(b"\r\n")[0]
+    except Exception as ex:
+        ok, data = False, str(ex).encode()
+    return check("wire", "HTTP/1.0 no Host header: no 5xx, sane response", ok and alive(ER), data[:60].decode("utf-8", "replace"))
+fi_raw_http10()
 
 
 

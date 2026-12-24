@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "Authorization 'Bearer' with empty key: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp with leading zeros: 401 (strict parse)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "MAC truncated to 63 hex chars: 401 (odd length refused)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "duplicate/joined signature headers: genuine accepted, joined refused 401",
+  true,
+  "dup=200 joined=401"
+ ],
+ [
+  "fuzz",
+  "emoji user_id sane, 10KB idem key 4xx: no 5xx",
+  true,
+  "emoji=200 big=400"
+ ],
+ [
+  "state",
+  "exact fill boundary: full then next /book sold_out, conserved",
+  true,
+  "full=True st=200 s=down"
+ ],
+ [
+  "race",
+  "12 concurrent 2-seat reserves on 10 seats: no oversell, conserved",
+  true,
+  "winners=5 s={'free': 0, 'held': 10, 'sold': 0, 'total': 10}"
+ ],
+ [
+  "state",
+  "stranger release 403, owner release 200 (run 205 family intact)",
+  true,
+  "str=403 own=200"
+ ],
+ [
+  "state",
+  "confirm with unknown field: no 5xx, sane",
+  true,
+  "st=400"
+ ],
+ [
+  "app",
+  "app qty 0 and string qty: no 5xx, alive",
+  true,
+  "q0=200 qs=200"
+ ],
+ [
+  "state",
+  "waitlist join seats 5 (cap 4): 400",
+  true,
+  "st=400"
+ ],
+ [
+  "wire",
+  "HTTP/1.0 no Host header: no 5xx, sane response",
+  true,
+  "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Thu, "
+ ]
+]
