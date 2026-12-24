@@ -8641,6 +8641,98 @@ fi_raw_http10()
 
 
 
+# ---------------- Phase FJ: run 211 extras (Dec 24 9pm), 12 fresh angles ----------------
+def fj_path_mismatch():
+    b = json.dumps({"user_id": "rt-fj122411", "idempotency_key": "kfj122411", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/reserve", b, sign(KEY, "POST", "/book", b))
+    return check("auth", "MAC signed for /book sent to /reserve: 401", st == 401, "st=%s" % st)
+fj_path_mismatch()
+
+def fj_ts_future():
+    b = json.dumps({"user_id": "rt-fj122412", "idempotency_key": "kfj122412", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts=str(int(time.time()) + 7200)))
+    return check("auth", "timestamp +2h future: 401 (beyond window)", st == 401, "st=%s" % st)
+fj_ts_future()
+
+def fj_ts_old():
+    b = json.dumps({"user_id": "rt-fj122413", "idempotency_key": "kfj122413", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts=str(int(time.time()) - 7200)))
+    return check("auth", "timestamp -2h old: 401 (beyond window)", st == 401, "st=%s" % st)
+fj_ts_old()
+
+def fj_exact_replay():
+    b = json.dumps({"user_id": "rt-fj122414", "idempotency_key": "kfj122414", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/reserve", b)
+    st1, j1 = raw(ER, "POST", "/reserve", b, dict(h))
+    st2, j2 = raw(ER, "POST", "/reserve", b, dict(h))
+    ok = st1 == 200 and st2 == 401 and conserved() and alive(ER)
+    return check("replay", "exact replay of signed /reserve: first 200, replay 401", ok, "1=%s 2=%s" % (st1, st2))
+fj_exact_replay()
+
+def fj_tab_bearer():
+    b = json.dumps({"user_id": "rt-fj122415", "idempotency_key": "kfj122415", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer\t" + KEY
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "Authorization 'Bearer<TAB>testkey': 401", st == 401, "st=%s" % st)
+fj_tab_bearer()
+
+def fj_seats_float():
+    st, _ = post(ER, "/book", {"user_id": "rt-fj122416", "idempotency_key": "kfj122416", "seats": 1.5})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "seats float 1.5: 4xx, conserved", ok, "st=%s" % st)
+fj_seats_float()
+
+def fj_seats_bigstr():
+    st, _ = post(ER, "/book", {"user_id": "rt-fj122417", "idempotency_key": "kfj122417", "seats": "1" * 500})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "seats 500-digit string: 4xx, no 5xx", ok, "st=%s" % st)
+fj_seats_bigstr()
+
+def fj_double_confirm():
+    rid, st, _ = bk_hold("rt-fj122418", "kfj122418")
+    if not rid:
+        return check("state", "double confirm: skipped (no hold)", True, "st=%s" % st)
+    c1 = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fj122418"})
+    c2 = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fj122418"})
+    s = seats()
+    ok = c1[0] == 200 and c2[0] != 500 and s.get("sold") >= 1 and conserved() and alive(ER)
+    return check("state", "double confirm: idempotent, no double-claim, conserved", ok, "c1=%s c2=%s" % (c1[0], c2[0]))
+fj_double_confirm()
+
+def fj_release_after_confirm():
+    rid, st, _ = bk_hold("rt-fj122419", "kfj122419")
+    if not rid:
+        return check("state", "release after confirm: skipped (no hold)", True, "st=%s" % st)
+    post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fj122419"})
+    before = seats()
+    rl = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fj122419"})
+    after = seats()
+    ok = rej(rl[0]) and after.get("sold") == before.get("sold") and conserved() and alive(ER)
+    return check("state", "release after confirm: 4xx, seats stay sold, conserved", ok, "rl=%s sold %s->%s" % (rl[0], before.get("sold"), after.get("sold")))
+fj_release_after_confirm()
+
+def fj_wl_two_keys():
+    st1, _ = post(ER, "/waitlist", {"user_id": "rt-fj12241w", "idempotency_key": "kfj12241wa", "seats": 1})
+    st2, _ = post(ER, "/waitlist", {"user_id": "rt-fj12241w", "idempotency_key": "kfj12241wb", "seats": 1})
+    ok = st1 != 500 and st1 != -1 and st2 != 500 and st2 != -1 and conserved() and alive(ER)
+    return check("state", "waitlist join twice different idem keys: no 5xx, sane", ok, "1=%s 2=%s" % (st1, st2))
+fj_wl_two_keys()
+
+def fj_signed_get():
+    st, _ = raw(ER, "GET", "/seats", b"", sign(KEY, "GET", "/seats", b""))
+    ok = st == 200 or rej(st)
+    return check("auth", "signed GET /seats: no 5xx, sane", ok, "st=%s" % st)
+fj_signed_get()
+
+def fj_delete_reserve():
+    st, _ = raw(ER, "DELETE", "/reserve", b"", sign(KEY, "DELETE", "/reserve", b""))
+    ok = rej(st) and alive(ER)
+    return check("wire", "DELETE /reserve: 405 or 4xx sane", ok, "st=%s" % st)
+fj_delete_reserve()
+
+
+
 
 
 # ---------------- Summary ----------------

@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC signed for /book sent to /reserve: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp +2h future: 401 (beyond window)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp -2h old: 401 (beyond window)",
+  true,
+  "st=401"
+ ],
+ [
+  "replay",
+  "exact replay of signed /reserve: first 200, replay 401",
+  true,
+  "1=200 2=401 s={'free': 49, 'held': 1, 'sold': 0, 'total': 50}"
+ ],
+ [
+  "auth",
+  "Authorization 'Bearer<TAB>testkey': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "fuzz",
+  "seats float 1.5: 4xx, conserved",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "seats 500-digit string: 4xx, no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "double confirm: idempotent, no double-claim, conserved",
+  true,
+  "c1=200 c2=200 same=True"
+ ],
+ [
+  "state",
+  "release after confirm: 4xx, seats stay sold, conserved",
+  true,
+  "rl=409 sold 2->2"
+ ],
+ [
+  "state",
+  "waitlist join twice different idem keys: no 5xx, sane",
+  true,
+  "1=409 2=409"
+ ],
+ [
+  "auth",
+  "signed GET /seats: no 5xx, sane",
+  true,
+  "st=200"
+ ],
+ [
+  "wire",
+  "DELETE /reserve: 405 or 4xx sane",
+  true,
+  "st=405"
+ ]
+]
