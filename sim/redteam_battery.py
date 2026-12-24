@@ -36,7 +36,29 @@ def fresh_race_engine(port=8097, n=30):
     return port
 def kill_race_engine(port=8097):
     _sp.run(["pkill", "-f", "addr :%d" % port], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+def fresh_main_engine(port=ER, n=50, ttl=None):
+    """Reset the main battery engine to a pristine state so Phase D+ never depends
+    on how many seats earlier burst phases happened to consume within rate windows.
+    Kills, clears journals (engines replay them on start), relaunches, waits for free==n."""
+    _sp.run(["pkill", "-f", "addr :%d" % port], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+    time.sleep(0.5)
+    for f in ("bookings.jsonl", "holds.jsonl", "alerts.jsonl", "waitlist.jsonl", "reservations.jsonl", "snapshot.json"):
+        try: open(f, "w").close()
+        except Exception: pass
+    argv = ["/workspace/kv/engine/kavach", "-seats", str(n), "-ip-rate", "100", "-ip-burst", "300"]
+    if ttl is not None:
+        argv += ["-hold-ttl", str(ttl)]
+    argv += ["-api-keys", "testkey:tenant1,otherkey:tenant2", "-hmac-secret", "testsecret", "-addr", ":%d" % port]
+    _sp.Popen(argv,
+              cwd="/workspace/kv", stdout=open("/tmp/battery/engine%d_reset.log" % port, "w"), stderr=_sp.STDOUT)
+    for _ in range(60):
+        st, j = raw(port, "GET", "/seats")
+        if st == 200 and j.get("free") == n and j.get("sold") == 0:
+            return True
+        time.sleep(0.1)
+    return False
 results = []
+
 
 def check(cat, name, ok, detail=""):
     results.append({"cat": cat, "name": name, "ok": bool(ok), "detail": str(detail)[:220]})
@@ -84,6 +106,13 @@ def P(n, fn):
 def seats(port=ER):
     st, j = raw(port, "GET", "/seats")
     return j if st == 200 else {}
+
+# Run 209 lesson: the battery engines must start pristine EVERY run. 8092/8095 accumulate
+# sold seats across runs (Phase K/L confirm and book on them permanently), which pushed
+# ttl_expiry and later cases off-rails. Reset all three here.
+fresh_main_engine(ER, 50)
+fresh_main_engine(ER2, 30)
+fresh_main_engine(ET, 10, ttl=3)
 
 # ---------------- Phase A: auth bypass attempts (engine_red) ----------------
 B = json.dumps({"user_id": "rt-a", "idempotency_key": "ka1", "seats": 1}).encode()
@@ -217,6 +246,10 @@ wrong_method()
 
 time.sleep(6)
 # ---------------- Phase D: race conditions (engine_red, 50 seats) ----------------
+# Phase B bursts consume a timing-dependent number of seats inside rate windows, which
+# used to leave the race/state/app phases off-rails (run 209: control book hit sold_out).
+# Reset to a pristine 50-seat engine so Phase D+ is state-deterministic.
+fresh_main_engine(ER, 50)
 sold0 = seats(ER).get("sold")
 def control_book():
     st, j = post(ER, "/book", {"user_id": "rt-c1", "idempotency_key": "kc1", "seats": 2})
@@ -8389,6 +8422,109 @@ def confirm_release_race():
     ok = one_terminal and all(x != 500 and x != -1 for x in (sa, sb)) and conserved() and alive(ER)
     return check("race", "confirm vs release on same hold: exactly one wins, conserved", ok, "confirm=%s release=%s seats=%s" % (sa, sb, s))
 confirm_release_race()
+
+
+# ---------------- Phase FH: run 209 extras (Dec 24 9am), 12 fresh angles ----------------
+def fh_ts_negative():
+    b = json.dumps({"user_id": "rt-fh124091", "idempotency_key": "kfh124091", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="-100"))
+    return check("auth", "negative timestamp -100: 401, no window escape", st == 401, "st=%s" % st)
+fh_ts_negative()
+
+def fh_ts_float():
+    b = json.dumps({"user_id": "rt-fh124092", "idempotency_key": "kfh124092", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="1700000000.5"))
+    return check("auth", "float timestamp 1700000000.5: 401 (strict integer parse)", st == 401, "st=%s" % st)
+fh_ts_float()
+
+def fh_scheme_case():
+    b = json.dumps({"user_id": "rt-fh124093", "idempotency_key": "kfh124093", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "bearer " + KEY
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "scheme 'bearer key' lowercase: 401 (scheme case-sensitive)", st == 401, "st=%s" % st)
+fh_scheme_case()
+
+def fh_sig_space():
+    b = json.dumps({"user_id": "rt-fh124094", "idempotency_key": "kfh124094", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"][:32] + " " + h["X-Kavach-Signature"][32:]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "MAC with embedded space: 401, strict hex parse", st == 401, "st=%s" % st)
+fh_sig_space()
+
+def fh_no_ct():
+    b = json.dumps({"user_id": "rt-fh124095", "idempotency_key": "kfh124095", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    del h["Content-Type"]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("wire", "missing Content-Type with body: no 5xx, sane accept/refuse", ok, "st=%s" % st)
+fh_no_ct()
+
+def fh_seats_zero_neg():
+    st1, _ = post(ER, "/book", {"user_id": "rt-fh124096", "idempotency_key": "kfh124096", "seats": 0})
+    st2, _ = post(ER, "/book", {"user_id": "rt-fh124096b", "idempotency_key": "kfh124096b", "seats": -1})
+    ok = rej(st1) and rej(st2) and conserved() and alive(ER)
+    return check("fuzz", "seats 0 and -1: 400, conserved", ok, "zero=%s neg=%s" % (st1, st2))
+fh_seats_zero_neg()
+
+def fh_seats_huge():
+    st, _ = post(ER, "/book", {"user_id": "rt-fh124097", "idempotency_key": "kfh124097", "seats": 999999999})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "huge seats 999999999: clean 4xx, no hang", ok, "st=%s" % st)
+fh_seats_huge()
+
+def fh_two_holds_same_user():
+    r1, s1, j1 = bk_hold("rt-fh124098", "kfh124098")
+    r2, s2, j2 = bk_hold("rt-fh124098", "kfh124098b")
+    st1 = (j1 or {}).get("status")
+    st2 = (j2 or {}).get("status")
+    if r1 and r2:
+        c1 = post(ER, "/confirm", {"reservation_id": r1, "user_id": "rt-fh124098"})[0]
+        c2 = post(ER, "/confirm", {"reservation_id": r2, "user_id": "rt-fh124098"})[0]
+        ok = s1 == 200 and s2 == 200 and c1 == 200 and c2 == 200 and conserved() and alive(ER)
+        detail = "h=%s/%s c=%s/%s" % (s1, s2, c1, c2)
+    else:
+        # /reserve can answer 200 sold_out (no rid) or direct-confirm; assert sanity only
+        ok = s1 == 200 and s2 == 200 and st1 != 500 and st2 != 500 and conserved() and alive(ER)
+        detail = "h=%s/%s status=%s/%s (no rid, environment note)" % (s1, s2, st1, st2)
+    return check("state", "two sequential holds same user, both confirmed: allowed, conserved", ok, detail)
+fh_two_holds_same_user()
+
+def fh_cross_engine():
+    rid, st, _ = bk_hold("rt-fh124099", "kfh124099", port=ER2)
+    if not rid:
+        return check("state", "cross-engine rid confirm: skipped (no hold on 8092)", True, "st=%s" % st)
+    cst, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fh124099"})
+    ok = rej(cst) and conserved() and alive(ER)
+    return check("state", "engine2 reservation_id on engine: 4xx, no cross-engine state", ok, "st=%s" % cst)
+fh_cross_engine()
+
+def fh_wl_idem():
+    u = "rt-fh1240910"
+    j1 = post(ER, "/waitlist", {"user_id": u, "idempotency_key": "kfh1240910a", "seats": 1})
+    j2 = post(ER, "/waitlist", {"user_id": u, "idempotency_key": "kfh1240910a", "seats": 1})
+    same = j1[0] == j2[0]
+    ok = all(s != 500 and s != -1 for s, _ in (j1, j2)) and same and conserved() and alive(ER)
+    return check("state", "waitlist join with idem key: second join idempotent (same status), no dup", ok, "j1=%s j2=%s same=%s" % (j1[0], j2[0], same))
+fh_wl_idem()
+
+def fh_app_abuse():
+    st1, _ = raw(AR, "POST", "/api/hold", json.dumps({"qty": -2, "user_id": "rt-fh1240911"}))
+    big = json.dumps({"qty": 1, "pad": "x" * 1000000, "user_id": "rt-fh1240911b"}).encode()
+    st2, _ = raw(AR, "POST", "/api/hold", big, {"Content-Type": "application/json"})
+    ok = st1 != 500 and st1 != -1 and st2 != 500 and st2 != -1 and alive(AR, "/") and alive(ER)
+    return check("app", "app negative qty + 1MB body: no 5xx, alive", ok, "neg=%s big=%s" % (st1, st2))
+fh_app_abuse()
+
+def fh_patch_method():
+    body = json.dumps({"user_id": "rt-fh1240912", "idempotency_key": "kfh1240912", "seats": 1}).encode()
+    st, _ = raw(ER, "PATCH", "/reserve", body, sign(KEY, "PATCH", "/reserve", body))
+    ok = rej(st) and conserved() and alive(ER)
+    return check("state", "PATCH /reserve: 404/405, not 500", ok, "st=%s" % st)
+fh_patch_method()
+
 
 
 

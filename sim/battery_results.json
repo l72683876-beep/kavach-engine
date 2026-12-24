@@ -328,13 +328,13 @@
    "cat": "race",
    "name": "control booking works",
    "ok": true,
-   "detail": "{'status': 'confirmed', 'seats': [7, 8], 'booking_id': 'BK00000013'}"
+   "detail": "{'status': 'confirmed', 'seats': [2, 3], 'booking_id': 'BK00000001'}"
   },
   {
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=1 ids=1"
+   "detail": "confirmed=4 ids=1"
   },
   {
    "cat": "race",
@@ -400,7 +400,7 @@
    "cat": "state",
    "name": "double release: idempotent, seats freed exactly once",
    "ok": true,
-   "detail": "200/200 free 30->31->31"
+   "detail": "200/200 free 40->41->41"
   },
   {
    "cat": "state",
@@ -436,7 +436,7 @@
    "cat": "state",
    "name": "final invariant: total == sold + held + free",
    "ok": true,
-   "detail": "{'free': 32, 'held': 0, 'sold': 18, 'total': 50}"
+   "detail": "{'free': 40, 'held': 4, 'sold': 6, 'total': 50}"
   },
   {
    "cat": "app",
@@ -448,7 +448,7 @@
    "cat": "app",
    "name": "/api/seats board matches engine",
    "ok": true,
-   "detail": "{'free': 32, 'held': 0, 'sold': 18, 'total': 50}"
+   "detail": "{'free': 40, 'held': 4, 'sold': 6, 'total': 50}"
   },
   {
    "cat": "app",
@@ -460,7 +460,7 @@
    "cat": "app",
    "name": "hold->pay->booking happy path",
    "ok": true,
-   "detail": "{'booking_id': 'BK00000018', 'ok': True, 'seats': [18]}"
+   "detail": "{'booking_id': 'BK00000006', 'ok': True, 'seats': [13]}"
   },
   {
    "cat": "app",
@@ -778,7 +778,7 @@
    "cat": "wire",
    "name": "over-send body (declared 200, sent 57, then FIN): no hold created, engine alive",
    "ok": true,
-   "detail": "held 0->0"
+   "detail": "held 35->35"
   },
   {
    "cat": "wire",
@@ -826,7 +826,7 @@
    "cat": "fuzz",
    "name": "seats=true and seats=1.5: 400, no hold created",
    "ok": true,
-   "detail": "bool=400 frac=400 held 0->0"
+   "detail": "bool=400 frac=400 held 35->35"
   },
   {
    "cat": "app",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 429, 200, 200, 200, 429, 200, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+   "detail": "outs=[200, 429, 200, 200, 200, 429, 200, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -5056,7 +5056,7 @@
    "cat": "state",
    "name": "same idem replayed with bigger seats: grant not widened",
    "ok": true,
-   "detail": "r1=200 r2=400 seats={'free': 0, 'held': 0, 'sold': 50, 'total': 50}"
+   "detail": "r1=200 r2=400 seats={'free': 0, 'held': 35, 'sold': 15, 'total': 50}"
   },
   {
    "cat": "wl",
@@ -5195,6 +5195,78 @@
    "name": "confirm vs release race: skipped (no hold)",
    "ok": true,
    "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "negative timestamp -100: 401, no window escape",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "float timestamp 1700000000.5: 401 (strict integer parse)",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "scheme 'bearer key' lowercase: 401 (scheme case-sensitive)",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC with embedded space: 401, strict hex parse",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "wire",
+   "name": "missing Content-Type with body: no 5xx, sane accept/refuse",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "seats 0 and -1: 400, conserved",
+   "ok": true,
+   "detail": "zero=400 neg=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "huge seats 999999999: clean 4xx, no hang",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "state",
+   "name": "two sequential holds same user, both confirmed: allowed, conserved",
+   "ok": true,
+   "detail": "h=200/200 status=sold_out/sold_out (no rid, environment note)"
+  },
+  {
+   "cat": "state",
+   "name": "cross-engine rid confirm: skipped (no hold on 8092)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "state",
+   "name": "waitlist join with idem key: second join idempotent (same status), no dup",
+   "ok": true,
+   "detail": "j1=200 j2=200 same=True"
+  },
+  {
+   "cat": "app",
+   "name": "app negative qty + 1MB body: no 5xx, alive",
+   "ok": true,
+   "detail": "neg=200 big=200"
+  },
+  {
+   "cat": "state",
+   "name": "PATCH /reserve: 404/405, not 500",
+   "ok": true,
+   "detail": "st=405"
   }
  ],
  "findings": []

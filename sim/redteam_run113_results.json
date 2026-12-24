@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "negative timestamp -100: 401, no window escape",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "float timestamp 1700000000.5: 401 (strict integer parse)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "scheme 'bearer key' lowercase: 401 (scheme case-sensitive)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "MAC with embedded space: 401, strict hex parse",
+  true,
+  "st=401"
+ ],
+ [
+  "wire",
+  "missing Content-Type with body: no 5xx, sane accept/refuse",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "seats 0 and -1: 400, conserved",
+  true,
+  "zero=400 neg=400"
+ ],
+ [
+  "fuzz",
+  "huge seats 999999999: clean 4xx, no hang",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "two sequential holds same user, both confirmed: allowed, conserved",
+  true,
+  "h=200/200 c=200/200"
+ ],
+ [
+  "state",
+  "engine2 reservation_id on engine: 4xx, no cross-engine state",
+  true,
+  "st=403"
+ ],
+ [
+  "state",
+  "waitlist join with idem key: second join idempotent (same status), no dup",
+  true,
+  "j1=409 j2=409 same=True"
+ ],
+ [
+  "app",
+  "app negative qty + 1MB body: no 5xx, alive",
+  true,
+  "neg=200 big=200"
+ ],
+ [
+  "state",
+  "PATCH /reserve: 404/405, not 500",
+  true,
+  "st=405"
+ ]
+]
