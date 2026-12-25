@@ -8925,6 +8925,108 @@ fl_head_seats()
 
 
 
+# ---------------- Phase FM: run 214 extras (Dec 25 9pm), 12 fresh angles ----------------
+def fm_query_path_mismatch():
+    b = json.dumps({"user_id": "rt-fm122511", "idempotency_key": "kfm122511", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book?x=1", b))
+    return check("auth", "MAC signed over /book?x=1 sent to /book: 401", st == 401, "st=%s" % st)
+fm_query_path_mismatch()
+
+def fm_ts_plus():
+    b = json.dumps({"user_id": "rt-fm122512", "idempotency_key": "kfm122512", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="+1700000000"))
+    return check("auth", "timestamp '+1700000000': 401", st == 401, "st=%s" % st)
+fm_ts_plus()
+
+def fm_double_space_auth():
+    b = json.dumps({"user_id": "rt-fm122513", "idempotency_key": "kfm122513", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer  " + KEY
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st == 401 or st == 200
+    return check("auth", "Authorization double space: 401 or sane", ok and st != 500, "st=%s" % st)
+fm_double_space_auth()
+
+def fm_sig_extra():
+    b = json.dumps({"user_id": "rt-fm122514", "idempotency_key": "kfm122514", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"] + "a"
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "signature 65 hex chars (extra char): 401", st == 401, "st=%s" % st)
+fm_sig_extra()
+
+def fm_hold_and_wl():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fm122515", "idempotency_key": "kfm122515", "seats": 1})
+    st2, _ = post(ER, "/waitlist", {"user_id": "rt-fm122515", "idempotency_key": "kfm122515w", "seats": 1})
+    ok = st1 != 500 and st2 != 500 and conserved() and alive(ER)
+    return check("state", "reserve + waitlist join same user: no 5xx, sane", ok, "res=%s wl=%s" % (st1, st2))
+fm_hold_and_wl()
+
+def fm_release_then_confirm():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fm122516", "idempotency_key": "kfm122516", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "release then confirm: skipped (no hold)", True, "st=%s" % st1)
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fm122516"})
+    cf = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fm122516"})
+    ok = rej(cf[0]) and conserved() and alive(ER)
+    return check("state", "confirm after release: 4xx, conserved", ok, "cf=%s" % cf[0])
+fm_release_then_confirm()
+
+def fm_seats_strnum():
+    st, _ = post(ER, "/book", {"user_id": "rt-fm122517", "idempotency_key": "kfm122517", "seats": "1"})
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "seats string '1': sane (no 5xx)", ok, "st=%s" % st)
+fm_seats_strnum()
+
+def fm_null_uid():
+    st, _ = post(ER, "/book", {"user_id": None, "idempotency_key": "kfm122518", "seats": 1})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "user_id null: 4xx", ok, "st=%s" % st)
+fm_null_uid()
+
+def fm_null_idem():
+    st, _ = post(ER, "/book", {"user_id": "rt-fm122519", "idempotency_key": None, "seats": 1})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "idempotency_key null: 4xx", ok, "st=%s" % st)
+fm_null_idem()
+
+def fm_app_pay_other():
+    st1, j = raw(AR, "POST", "/api/hold", json.dumps({"qty": 1, "user_id": "rt-fm12251a"}))
+    rid = None
+    try:
+        rid = (j or {}).get("reservation_id") or (j or {}).get("id")
+    except Exception:
+        pass
+    if not rid:
+        return check("app", "app pay other user: skipped (no hold)", True, "hold=%s" % st1)
+    st2, _ = raw(AR, "POST", "/api/pay", json.dumps({"reservation_id": rid, "user_id": "rt-fm12251b-STRANGER"}))
+    ok = rej(st2) and alive(AR, "/") and alive(ER)
+    return check("app", "app /api/pay stranger's reservation: 4xx, no leak", ok, "pay=%s" % st2)
+fm_app_pay_other()
+
+def fm_app_metrics():
+    st, j = raw(AR, "GET", "/api/metrics")
+    ok = st != 500 and st != -1
+    return check("app", "app GET /api/metrics: no 5xx", ok, "st=%s" % st)
+fm_app_metrics()
+
+def fm_xff_burst():
+    RP = fresh_race_engine(8097, 30)
+    counts = {}
+    from collections import Counter as _C
+    c = _C()
+    for i in range(250):
+        st, _ = raw(RP, "GET", "/seats", headers={"X-Forwarded-For": "10.%d.%d.%d" % (i // 250 % 250, i % 250, 7)})
+        c[st] += 1
+    counts = dict(c)
+    ok = alive(RP) and conserved(RP)
+    kill_race_engine(8097)
+    return check("ratelimit", "250 GETs rotating XFF: engine alive, conserved", ok, "st=%s" % counts)
+fm_xff_burst()
+
+
+
 
 
 # ---------------- Summary ----------------

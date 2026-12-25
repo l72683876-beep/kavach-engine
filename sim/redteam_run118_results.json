@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC signed over /book?x=1 sent to /book: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp '+1700000000': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "Authorization double space: 401 or sane",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "signature 65 hex chars (extra char): 401",
+  true,
+  "st=401"
+ ],
+ [
+  "state",
+  "reserve + waitlist join same user: no 5xx, sane",
+  true,
+  "res=200 wl=409"
+ ],
+ [
+  "state",
+  "confirm after release: 4xx, conserved",
+  true,
+  "cf=409"
+ ],
+ [
+  "fuzz",
+  "seats string '1': sane (no 5xx)",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "user_id null: 4xx",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "idempotency_key null: 4xx",
+  true,
+  "st=400"
+ ],
+ [
+  "app",
+  "app /api/pay stranger's reservation: 4xx, no leak",
+  true,
+  "pay=403"
+ ],
+ [
+  "app",
+  "app GET /api/metrics: no 5xx",
+  true,
+  "st=200"
+ ],
+ [
+  "ratelimit",
+  "250 GETs with rotating XFF: engine alive, conserved (429s seen if IP-keyed)",
+  true,
+  "st={200: 250}"
+ ]
+]

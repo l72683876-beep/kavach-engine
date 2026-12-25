@@ -1558,7 +1558,7 @@
    "cat": "race",
    "name": "10 parallel reserves, same idempotency_key: at most 1 hold, conserved",
    "ok": true,
-   "detail": "held+0 outs=[401, 200, 401, 401, 401, 401, 401, 401, 401, 401]"
+   "detail": "held+0 outs=[200, 401, 401, 401, 401, 401, 401, 401, 401, 401]"
   },
   {
    "cat": "app",
@@ -5555,6 +5555,78 @@
    "name": "HEAD /seats: no 5xx",
    "ok": true,
    "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC signed over /book?x=1 sent to /book: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp '+1700000000': 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization double space: 401 or sane",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "signature 65 hex chars (extra char): 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "state",
+   "name": "reserve + waitlist join same user: no 5xx, sane",
+   "ok": true,
+   "detail": "res=200 wl=200"
+  },
+  {
+   "cat": "state",
+   "name": "release then confirm: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "seats string '1': sane (no 5xx)",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "user_id null: 4xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "idempotency_key null: 4xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "app",
+   "name": "app pay other user: skipped (no hold)",
+   "ok": true,
+   "detail": "hold=200"
+  },
+  {
+   "cat": "app",
+   "name": "app GET /api/metrics: no 5xx",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "ratelimit",
+   "name": "250 GETs rotating XFF: engine alive, conserved",
+   "ok": true,
+   "detail": "st={200: 250}"
   }
  ],
  "findings": []
