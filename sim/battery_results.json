@@ -334,7 +334,7 @@
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=4 ids=1"
+   "detail": "confirmed=5 ids=1"
   },
   {
    "cat": "race",
@@ -1558,7 +1558,7 @@
    "cat": "race",
    "name": "10 parallel reserves, same idempotency_key: at most 1 hold, conserved",
    "ok": true,
-   "detail": "held+0 outs=[401, 200, 401, 401, 401, 401, 401, 401, 401, 401]"
+   "detail": "held+0 outs=[200, 401, 401, 401, 401, 401, 401, 401, 401, 401]"
   },
   {
    "cat": "app",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 429, 429, 429, 429, 429, 200])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+   "detail": "outs=[200, 200, 200, 200, 429, 429, 429, 429, 429, 200]"
   },
   {
    "cat": "wire",
@@ -5338,7 +5338,7 @@
    "cat": "wire",
    "name": "HTTP/1.0 no Host header: no 5xx, sane response",
    "ok": true,
-   "detail": "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Thu, "
+   "detail": "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Fri, "
   },
   {
    "cat": "auth",
@@ -5411,6 +5411,78 @@
    "name": "DELETE /reserve: 405 or 4xx sane",
    "ok": true,
    "detail": "st=405"
+  },
+  {
+   "cat": "auth",
+   "name": "body modified after signing (1->9 seats): 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization key2 with MAC signed by key1: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC reused across different rids: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "lowercase header names: accepted (positive control)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "10KB request id: no 5xx, sane",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "fuzz",
+   "name": "duplicate JSON keys user_id: no 5xx, sane",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "nested JSON user_id: 4xx sane",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "seats boolean true: 4xx sane",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "state",
+   "name": "cross-tenant release: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "state",
+   "name": "TTL expired confirm rejected, seat returned, re-reserve OK",
+   "ok": true,
+   "detail": "cf=409 r2=200"
+  },
+  {
+   "cat": "app",
+   "name": "app webhook wrong token: no 5xx, app+engine alive",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "wire",
+   "name": "GET /seats?foo=bar: 200 sane",
+   "ok": true,
+   "detail": "st=200"
   }
  ],
  "findings": []

@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "body modified after signing (1->9 seats): 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "Authorization key2 with MAC signed by key1: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "MAC reused across different rids: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "lowercase header names: accepted (positive control)",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "10KB request id: no 5xx, sane",
+  true,
+  "st=401"
+ ],
+ [
+  "fuzz",
+  "duplicate JSON keys user_id: no 5xx, sane",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "nested JSON user_id: 4xx sane",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "seats boolean true: 4xx sane",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "cross-tenant release (wrong key): 403, owner key release 200",
+  true,
+  "wrong=404 own=200"
+ ],
+ [
+  "state",
+  "TTL expired confirm rejected, seat returned, re-reserve OK",
+  true,
+  "cf=409 r2=200 s={'free': 9, 'held': 1, 'sold': 0, 'total': 10}"
+ ],
+ [
+  "app",
+  "app webhook wrong token: 4xx, app+engine alive",
+  true,
+  "st=405"
+ ],
+ [
+  "wire",
+  "GET /seats?foo=bar: 200 sane",
+  true,
+  "st=200"
+ ]
+]

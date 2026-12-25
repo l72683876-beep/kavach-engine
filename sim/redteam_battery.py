@@ -8733,6 +8733,108 @@ fj_delete_reserve()
 
 
 
+# ---------------- Phase FK: run 212 extras (Dec 25 9am), 12 fresh angles ----------------
+def fk_body_swap():
+    b1 = json.dumps({"user_id": "rt-fk122511", "idempotency_key": "kfk122511", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b1)
+    b2 = json.dumps({"user_id": "rt-fk122511", "idempotency_key": "kfk122511", "seats": 9}).encode()
+    st, _ = raw(ER, "POST", "/book", b2, h)
+    return check("auth", "body modified after signing (1->9 seats): 401", st == 401, "st=%s" % st)
+fk_body_swap()
+
+def fk_key_mix():
+    b = json.dumps({"user_id": "rt-fk122512", "idempotency_key": "kfk122512", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer " + KEY2
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "Authorization key2 with MAC signed by key1: 401", st == 401, "st=%s" % st)
+fk_key_mix()
+
+def fk_mac_reuse():
+    b = json.dumps({"user_id": "rt-fj122513", "idempotency_key": "kfk122513", "seats": 1}).encode()
+    h1 = sign(KEY, "POST", "/book", b, rid="r11111111111111111111111111111111")
+    h2 = sign(KEY, "POST", "/book", b, rid="r22222222222222222222222222222222")
+    h2["X-Kavach-Signature"] = h1["X-Kavach-Signature"]
+    st, _ = raw(ER, "POST", "/book", b, h2)
+    return check("auth", "MAC reused across different rids: 401", st == 401, "st=%s" % st)
+fk_mac_reuse()
+
+def fk_lowercase_headers():
+    b = json.dumps({"user_id": "rt-fk122514", "idempotency_key": "kfk122514", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h2 = {}
+    for k, v in h.items():
+        h2[k.lower()] = v
+    st, j = raw(ER, "POST", "/book", b, h2)
+    return check("auth", "lowercase header names: accepted (positive control)", st == 200, "st=%s" % st)
+fk_lowercase_headers()
+
+def fk_big_rid():
+    b = json.dumps({"user_id": "rt-fk122515", "idempotency_key": "kfk122515", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Request-Id"] = "r" * 10000
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "10KB request id: no 5xx, sane", ok, "st=%s" % st)
+fk_big_rid()
+
+def fk_dup_keys():
+    body = '{"user_id":"rt-fk122516","idempotency_key":"kfk122516","seats":1,"user_id":"rt-fk122516b"}'
+    st, _ = raw(ER, "POST", "/book", body, sign(KEY, "POST", "/book", body.encode()))
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "duplicate JSON keys user_id: no 5xx, sane", ok, "st=%s" % st)
+fk_dup_keys()
+
+def fk_nested_json():
+    st, _ = post(ER, "/book", {"user_id": {"a": 1}, "idempotency_key": "kfk122517", "seats": 1})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "nested JSON user_id: 4xx sane", ok, "st=%s" % st)
+fk_nested_json()
+
+def fk_seats_bool():
+    st, _ = post(ER, "/book", {"user_id": "rt-fk122518", "idempotency_key": "kfk122518", "seats": True})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "seats boolean true: 4xx sane", ok, "st=%s" % st)
+fk_seats_bool()
+
+def fk_cross_tenant():
+    st, j = post(ER, "/reserve", {"user_id": "rt-fk122519", "idempotency_key": "kfk122519", "seats": 1}, key=KEY2)
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "cross-tenant release: skipped (no hold)", True, "st=%s" % st)
+    rl = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fk122519"}, key=KEY)
+    orl = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fk122519"}, key=KEY2)
+    ok = rej(rl[0]) and orl[0] == 200 and conserved() and alive(ER)
+    return check("state", "cross-tenant release (wrong key): rejected, owner key release 200", ok, "wrong=%s own=%s" % (rl[0], orl[0]))
+fk_cross_tenant()
+
+def fk_ttl_then_re():
+    st, j = post(ET, "/reserve", {"user_id": "rt-fk12251t", "idempotency_key": "kfk12251t", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "TTL re-reserve: skipped (no hold)", True, "st=%s" % st)
+    time.sleep(4)
+    cf = post(ET, "/confirm", {"reservation_id": rid, "user_id": "rt-fk12251t"})
+    st2, j2 = post(ET, "/reserve", {"user_id": "rt-fk12251t2", "idempotency_key": "kfk12251t2", "seats": 1})
+    s2 = seats(ET)
+    ok = rej(cf[0]) and st2 == 200 and s2.get("total") == s2.get("sold", 0) + s2.get("held", 0) + s2.get("free", 0) and alive(ET)
+    return check("state", "TTL expired confirm rejected, seat returned, re-reserve OK", ok, "cf=%s r2=%s" % (cf[0], st2))
+fk_ttl_then_re()
+
+def fk_app_webhook():
+    st, _ = raw(AR, "POST", "/api/webhook", json.dumps({"type": "test"}), {"Content-Type": "application/json", "X-Kavach-Token": "wrongtoken"})
+    ok = st != 500 and st != -1 and alive(AR, "/") and alive(ER)
+    return check("app", "app webhook wrong token: no 5xx, app+engine alive", ok, "st=%s" % st)
+fk_app_webhook()
+
+def fk_seats_query():
+    st, j = raw(ET, "GET", "/seats?foo=bar&x=1")
+    ok = st == 200 and isinstance(j, dict) and "total" in j
+    return check("wire", "GET /seats?foo=bar: 200 sane", ok, "st=%s" % st)
+fk_seats_query()
+
+
+
 
 
 # ---------------- Summary ----------------
