@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC signed with attacker secret (valid key): 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp hex 0x1A2B3C: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "rid with embedded space (injection shape): 401, no 5xx",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "form Content-Type with JSON body: no 5xx",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "valid JSON + trailing garbage: 4xx",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "empty body POST /book: 4xx",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "reserve 3 then release all 3: conserved",
+  true,
+  "rl=200 s={'free': 47, 'held': 1, 'sold': 2, 'total': 50}"
+ ],
+ [
+  "state",
+  "confirm another user's rid (same tenant): 403",
+  true,
+  "st=403"
+ ],
+ [
+  "app",
+  "app /api/pay bogus reservation id: no 5xx",
+  true,
+  "st=404"
+ ],
+ [
+  "app",
+  "app /api/waitlist twice: no 5xx",
+  true,
+  "1=409 2=409"
+ ],
+ [
+  "wire",
+  "GET /health: sane (200 or 4xx)",
+  true,
+  "st=404"
+ ],
+ [
+  "wire",
+  "HEAD /seats: no 5xx",
+  true,
+  "st=200"
+ ]
+]

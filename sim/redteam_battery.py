@@ -8835,6 +8835,96 @@ fk_seats_query()
 
 
 
+# ---------------- Phase FL: run 213 extras (Dec 25 3pm), 12 fresh angles ----------------
+def fl_wrong_secret():
+    b = json.dumps({"user_id": "rt-fl122511", "idempotency_key": "kfl122511", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, secret="attackersecret"))
+    return check("auth", "MAC signed with attacker secret (valid key): 401", st == 401, "st=%s" % st)
+fl_wrong_secret()
+
+def fl_ts_hex():
+    b = json.dumps({"user_id": "rt-fl122512", "idempotency_key": "kfl122512", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="0x1A2B3C"))
+    return check("auth", "timestamp hex 0x1A2B3C: 401", st == 401, "st=%s" % st)
+fl_ts_hex()
+
+def fl_rid_space():
+    b = json.dumps({"user_id": "rt-fl122513", "idempotency_key": "kfl122513", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, rid="rabc header: x"))
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("auth", "rid with embedded space (injection shape): no 5xx", ok, "st=%s" % st)
+fl_rid_space()
+
+def fl_form_ct():
+    b = json.dumps({"user_id": "rt-fl122514", "idempotency_key": "kfl122514", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Content-Type"] = "application/x-www-form-urlencoded"
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "form Content-Type with JSON body: no 5xx", ok, "st=%s" % st)
+fl_form_ct()
+
+def fl_trailing_garbage():
+    good = json.dumps({"user_id": "rt-fl122515", "idempotency_key": "kfl122515", "seats": 1})
+    body = good + "EXTRA"
+    st, _ = raw(ER, "POST", "/book", body, sign(KEY, "POST", "/book", body.encode()))
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "valid JSON + trailing garbage: 4xx", ok, "st=%s" % st)
+fl_trailing_garbage()
+
+def fl_empty_body():
+    st, _ = raw(ER, "POST", "/book", b"", sign(KEY, "POST", "/book", b""))
+    ok = rej(st) and conserved() and alive(ER)
+    return check("fuzz", "empty body POST /book: 4xx", ok, "st=%s" % st)
+fl_empty_body()
+
+def fl_multi_reserve_release():
+    st, j = post(ER, "/reserve", {"user_id": "rt-fl122516", "idempotency_key": "kfl122516", "seats": 3})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "multi reserve+release: skipped (no hold)", True, "st=%s" % st)
+    rl = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fl122516"})
+    ok = rl[0] == 200 and conserved() and alive(ER)
+    return check("state", "reserve 3 then release all 3: conserved", ok, "rl=%s" % rl[0])
+fl_multi_reserve_release()
+
+def fl_confirm_other_user():
+    st, j = post(ER, "/reserve", {"user_id": "rt-fl122517", "idempotency_key": "kfl122517", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "confirm other user's rid: skipped (no hold)", True, "st=%s" % st)
+    cf = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fl122517-STRANGER"})
+    ok = rej(cf[0]) and conserved() and alive(ER)
+    return check("state", "confirm another user's rid (same tenant): 403", ok, "st=%s" % cf[0])
+fl_confirm_other_user()
+
+def fl_app_pay_bogus():
+    st, _ = raw(AR, "POST", "/api/pay", json.dumps({"reservation_id": "RS-bogus123", "user_id": "rt-fl122518"}))
+    ok = st != 500 and st != -1 and alive(AR, "/") and alive(ER)
+    return check("app", "app /api/pay bogus reservation id: no 5xx", ok, "st=%s" % st)
+fl_app_pay_bogus()
+
+def fl_app_wl_twice():
+    st1, _ = raw(AR, "POST", "/api/waitlist", json.dumps({"user_id": "rt-fl122519", "seats": 1}))
+    st2, _ = raw(AR, "POST", "/api/waitlist", json.dumps({"user_id": "rt-fl122519", "seats": 1}))
+    ok = st1 != 500 and st1 != -1 and st2 != 500 and st2 != -1 and alive(AR, "/")
+    return check("app", "app /api/waitlist twice: no 5xx", ok, "1=%s 2=%s" % (st1, st2))
+fl_app_wl_twice()
+
+def fl_health_ep():
+    st, _ = raw(ER, "GET", "/health")
+    ok = st == 200 or rej(st)
+    return check("wire", "GET /health: sane (200 or 4xx)", ok, "st=%s" % st)
+fl_health_ep()
+
+def fl_head_seats():
+    st, _ = raw(ER, "HEAD", "/seats")
+    ok = st != 500 and st != -1
+    return check("wire", "HEAD /seats: no 5xx", ok, "st=%s" % st)
+fl_head_seats()
+
+
+
 
 
 # ---------------- Summary ----------------

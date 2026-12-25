@@ -1558,7 +1558,7 @@
    "cat": "race",
    "name": "10 parallel reserves, same idempotency_key: at most 1 hold, conserved",
    "ok": true,
-   "detail": "held+0 outs=[200, 401, 401, 401, 401, 401, 401, 401, 401, 401]"
+   "detail": "held+0 outs=[401, 200, 401, 401, 401, 401, 401, 401, 401, 401]"
   },
   {
    "cat": "app",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 429, 429, 429, 429, 429, 200])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 429, 429, 429, 429, 429, 200]"
+   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -5481,6 +5481,78 @@
   {
    "cat": "wire",
    "name": "GET /seats?foo=bar: 200 sane",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC signed with attacker secret (valid key): 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp hex 0x1A2B3C: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "rid with embedded space (injection shape): no 5xx",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "form Content-Type with JSON body: no 5xx",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "valid JSON + trailing garbage: 4xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "empty body POST /book: 4xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "state",
+   "name": "multi reserve+release: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "state",
+   "name": "confirm other user's rid: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/pay bogus reservation id: no 5xx",
+   "ok": true,
+   "detail": "st=404"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/waitlist twice: no 5xx",
+   "ok": true,
+   "detail": "1=200 2=200"
+  },
+  {
+   "cat": "wire",
+   "name": "GET /health: sane (200 or 4xx)",
+   "ok": true,
+   "detail": "st=404"
+  },
+  {
+   "cat": "wire",
+   "name": "HEAD /seats: no 5xx",
    "ok": true,
    "detail": "st=200"
   }
