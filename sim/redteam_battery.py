@@ -10,6 +10,7 @@ Exit 1 on any FAIL. Full results: sim/battery_results.json.
 import base64
 import hashlib, hmac, http.client, json, sys, time, uuid
 import socket
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 ER, AR, EL, ER2 = 8091, 9001, 8080, 8092
@@ -9122,6 +9123,112 @@ def fn_trace_options():
     ok = st1 != 500 and st2 != 500 and st1 != -1 and st2 != -1 and conserved() and alive(ER)
     return check("ops", "TRACE and OPTIONS: no 5xx, engine alive", ok, "trace=%s opt=%s" % (st1, st2))
 fn_trace_options()
+
+
+
+# ---------------- Phase FO: run 216 extras (Dec 26 3pm), 12 fresh angles ----------------
+def fo_cross_key_auth():
+    b = json.dumps({"user_id": "rt-fo12261", "idempotency_key": "kfo12261", "seats": 1}).encode()
+    h = sign(KEY2, "POST", "/book", b)
+    h["Authorization"] = "Bearer " + KEY
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "Authorization testkey with MAC signed over otherkey: 401", st == 401, "st=%s" % st)
+fo_cross_key_auth()
+
+def fo_ts_old24h():
+    b = json.dumps({"user_id": "rt-fo12262", "idempotency_key": "kfo12262", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts=str(int(time.time()) - 86400)))
+    return check("auth", "timestamp -24h: 401", st == 401, "st=%s" % st)
+fo_ts_old24h()
+
+def fo_truncated_body():
+    full = json.dumps({"user_id": "rt-fo12263", "idempotency_key": "kfo12263", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", full)
+    st, _ = raw(ER, "POST", "/book", full[:len(full) // 2], h)
+    return check("auth", "body truncated after signing: 401", st == 401, "st=%s" % st)
+fo_truncated_body()
+
+def fo_sig_ws():
+    b = json.dumps({"user_id": "rt-fo12264", "idempotency_key": "kfo12264", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = "  " + h["X-Kavach-Signature"]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "signature leading whitespace: no 5xx (HTTP trims header ws)", ok, "st=%s" % st)
+fo_sig_ws()
+
+def fo_res_rel_wl():
+    st1, j = post(ER2, "/reserve", {"user_id": "rt-fo12265", "idempotency_key": "kfo12265", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if rid:
+        post(ER2, "/release", {"reservation_id": rid, "user_id": "rt-fo12265"})
+    st2, _ = post(ER2, "/waitlist", {"user_id": "rt-fo12265", "idempotency_key": "kfo12265w", "seats": 1})
+    ok = st2 != 500 and conserved(ER2) and alive(ER2)
+    return check("wl", "reserve+release then waitlist join: no 5xx, sane", ok, "wl=%s" % st2)
+fo_res_rel_wl()
+
+def fo_last_seat_race():
+    RP = fresh_race_engine(8097, 10)
+    for i in range(9):
+        post(RP, "/book", {"user_id": "rt-fo12265-f%d" % i, "idempotency_key": "kfo12265f%d" % i, "seats": 1})
+    outcomes = []
+    lock = threading.Lock()
+    def shooter(i):
+        st, j = post(RP, "/book", {"user_id": "rt-fo12265-l%d" % i, "idempotency_key": "kfo12265l%d" % i, "seats": 1})
+        with lock:
+            outcomes.append((st, (j or {}).get("status")))
+    ts_ = [threading.Thread(target=shooter, args=(i,)) for i in range(5)]
+    [t.start() for t in ts_]
+    [t.join() for t in ts_]
+    wins = sum(1 for st, body in outcomes if body == "confirmed")
+    ok = wins == 1 and alive(RP) and conserved(RP)
+    kill_race_engine(8097)
+    return check("race", "5 concurrent last-seat races: exactly 1 confirmed (200+sold_out body losers), conserved", ok, "%s wins=%d" % (outcomes, wins))
+fo_last_seat_race()
+
+def fo_app_wl_cancel():
+    st1, j = raw(AR, "POST", "/api/waitlist", json.dumps({"qty": 1, "user_id": "rt-fo12266"}))
+    st2, _ = raw(AR, "POST", "/api/waitlist/cancel", json.dumps({"user_id": "rt-fo12266"}))
+    st3, _ = raw(AR, "POST", "/api/waitlist/cancel", json.dumps({"user_id": "rt-fo12266"}))
+    ok = st3 != 500 and alive(AR, "/") and alive(ER)
+    return check("app", "app waitlist join + double cancel: no 5xx", ok, "join=%s c1=%s c2=%s" % (st1, st2, st3))
+fo_app_wl_cancel()
+
+def fo_app_neg_qty():
+    st, j = raw(AR, "POST", "/api/hold", json.dumps({"seats": -1, "user_id": "rt-fo12267"}))
+    ok = rej(st) and alive(AR, "/") and alive(ER)
+    return check("app", "app /api/hold seats -1: 4xx no 5xx", ok, "st=%s" % st)
+fo_app_neg_qty()
+
+def fo_get_on_post():
+    st, _ = raw(ER, "GET", "/book")
+    return check("ops", "engine GET /book: 405", st == 405, "st=%s" % st)
+fo_get_on_post()
+
+def fo_long_path():
+    st, _ = raw(ER, "GET", "/seats" + "/" + "x" * 2000)
+    ok = st != 500 and st != -1
+    return check("ops", "GET /seats + 2000-char suffix: no 5xx", ok, "st=%s" % st)
+fo_long_path()
+
+def fo_sqlish_uid():
+    uid = "rt-fo12268' OR 1=1 --"
+    st1, j = post(ER, "/book", {"user_id": uid, "idempotency_key": "kfo12268", "seats": 1})
+    ok = st1 != 500 and st1 != -1 and conserved() and alive(ER)
+    return check("fuzz", "SQL-ish user_id: no 5xx, conserved", ok, "st=%s" % st1)
+fo_sqlish_uid()
+
+def fo_two_keys():
+    outs = []
+    def shooter(key):
+        st, j = post(ER2, "/reserve", {"user_id": "rt-fo12269-%s" % ("a" if key == KEY else "b"), "idempotency_key": "kfo12269%s" % ("a" if key == KEY else "b"), "seats": 1}, key=key)
+        outs.append((key, st))
+    t1 = threading.Thread(target=shooter, args=(KEY,))
+    t2 = threading.Thread(target=shooter, args=(KEY2,))
+    t1.start(); t2.start(); t1.join(); t2.join()
+    ok = all(st == 200 for _, st in outs) and conserved(ER2) and alive(ER2)
+    return check("tenant", "two valid keys concurrent reserve: both 200, conserved", ok, "%s" % outs)
+fo_two_keys()
 
 
 

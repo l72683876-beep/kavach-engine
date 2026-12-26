@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "Authorization testkey with MAC signed over otherkey: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp -24h: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "body truncated after signing: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "signature leading whitespace: no 5xx (HTTP trims header ws)",
+  true,
+  "st=200"
+ ],
+ [
+  "wl",
+  "reserve+release then waitlist join: no 5xx, sane",
+  true,
+  "wl=409"
+ ],
+ [
+  "race",
+  "5 concurrent last-seat races: exactly 1 confirmed (200+sold_out body losers), conserved",
+  true,
+  "[(200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'confirmed')] wins=1"
+ ],
+ [
+  "app",
+  "app waitlist join + double cancel: no 5xx",
+  true,
+  "join=409 c1=405 c2=405"
+ ],
+ [
+  "app",
+  "app /api/hold seats -1: 4xx no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "ops",
+  "engine GET /book: 405",
+  true,
+  "st=405"
+ ],
+ [
+  "ops",
+  "GET /seats + 2000-char suffix: no 5xx",
+  true,
+  "st=404"
+ ],
+ [
+  "fuzz",
+  "SQL-ish user_id: no 5xx, conserved",
+  true,
+  "st=200"
+ ],
+ [
+  "tenant",
+  "two valid keys concurrent reserve: both 200, conserved",
+  true,
+  "[('testkey', 200), ('otherkey', 200)]"
+ ]
+]

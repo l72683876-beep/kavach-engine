@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 429, 429, 429, 200, 429, 200, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 429, 429, 429, 429, 429, 200, 200, 200])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 429, 429, 429, 200, 429, 200, 429]"
+   "detail": "outs=[200, 200, 429, 429, 429, 429, 429, 200, 200, 200]"
   },
   {
    "cat": "wire",
@@ -5699,6 +5699,78 @@
    "name": "TRACE and OPTIONS: no 5xx, engine alive",
    "ok": true,
    "detail": "trace=405 opt=405"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization testkey with MAC signed over otherkey: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp -24h: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "body truncated after signing: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "signature leading whitespace: no 5xx (HTTP trims header ws)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "wl",
+   "name": "reserve+release then waitlist join: no 5xx, sane",
+   "ok": true,
+   "detail": "wl=200"
+  },
+  {
+   "cat": "race",
+   "name": "5 concurrent last-seat races: exactly 1 confirmed (200+sold_out body losers), conserved",
+   "ok": true,
+   "detail": "[(200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'confirmed')] wins=1"
+  },
+  {
+   "cat": "app",
+   "name": "app waitlist join + double cancel: no 5xx",
+   "ok": true,
+   "detail": "join=200 c1=405 c2=405"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/hold seats -1: 4xx no 5xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "ops",
+   "name": "engine GET /book: 405",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "ops",
+   "name": "GET /seats + 2000-char suffix: no 5xx",
+   "ok": true,
+   "detail": "st=404"
+  },
+  {
+   "cat": "fuzz",
+   "name": "SQL-ish user_id: no 5xx, conserved",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "tenant",
+   "name": "two valid keys concurrent reserve: both 200, conserved",
+   "ok": true,
+   "detail": "[('testkey', 200), ('otherkey', 200)]"
   }
  ],
  "findings": []
