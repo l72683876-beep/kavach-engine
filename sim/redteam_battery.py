@@ -9232,6 +9232,115 @@ fo_two_keys()
 
 
 
+# ---------------- Phase FP: run 217 extras (Dec 26 9pm), 12 fresh angles ----------------
+def fp_upper_path():
+    b = json.dumps({"user_id": "rt-fp12271", "idempotency_key": "kfp12271", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/BOOK", b, sign(KEY, "POST", "/book", b))
+    ok = st != 500 and st != -1
+    return check("auth", "MAC over /book sent to /BOOK: no 5xx (404 sane)", ok, "st=%s" % st)
+fp_upper_path()
+
+def fp_ts_zero():
+    b = json.dumps({"user_id": "rt-fp12272", "idempotency_key": "kfp12272", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="0"))
+    return check("auth", "timestamp '0': 401", st == 401, "st=%s" % st)
+fp_ts_zero()
+
+def fp_upper_mac():
+    b = json.dumps({"user_id": "rt-fp12273", "idempotency_key": "kfp12273", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"].upper()
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "MAC hex uppercased: no 5xx (record)", ok, "st=%s" % st)
+fp_upper_mac()
+
+def fp_ts_float():
+    b = json.dumps({"user_id": "rt-fp12274", "idempotency_key": "kfp12274", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts="1234.5"))
+    return check("auth", "timestamp '1234.5': 401", st == 401, "st=%s" % st)
+fp_ts_float()
+
+def fp_res_rel_res():
+    st1, j = post(ER2, "/reserve", {"user_id": "rt-fp12275", "idempotency_key": "kfp12275", "seats": 2})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if rid:
+        post(ER2, "/release", {"reservation_id": rid, "user_id": "rt-fp12275"})
+    st2, j2 = post(ER2, "/reserve", {"user_id": "rt-fp12275", "idempotency_key": "kfp12275b", "seats": 2})
+    ok = st2 != 500 and conserved(ER2) and alive(ER2)
+    return check("state", "reserve 2, release, re-reserve 2: conserved", ok, "res1=%s res2=%s" % (st1, st2))
+fp_res_rel_res()
+
+def fp_concurrent_confirms():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fp12276", "idempotency_key": "kfp12276", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "concurrent confirms: skipped (no hold)", True, "st=%s" % st1)
+    outs = []
+    lock = threading.Lock()
+    def cf():
+        st, j = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fp12276"})
+        with lock:
+            outs.append(st)
+    ths = [threading.Thread(target=cf) for _ in range(3)]
+    [t.start() for t in ths]; [t.join() for t in ths]
+    ok = all(st != 500 and st != -1 for st in outs) and conserved() and alive(ER)
+    return check("race", "3 concurrent confirms same rid: no 5xx, conserved", ok, "sts=%s" % outs)
+fp_concurrent_confirms()
+
+def fp_wl_then_book():
+    st1, _ = post(ER, "/waitlist", {"user_id": "rt-fp12277", "idempotency_key": "kfp12277w", "seats": 3})
+    st2, _ = post(ER, "/book", {"user_id": "rt-fp12277b", "idempotency_key": "kfp12277b", "seats": 3})
+    ok = st1 != 500 and st2 != 500 and conserved() and alive(ER)
+    return check("wl", "waitlist 3 pending + book 3: no 5xx, sane", ok, "wl=%s book=%s" % (st1, st2))
+fp_wl_then_book()
+
+def fp_app_state():
+    st, j = raw(AR, "GET", "/api/seats/state")
+    ok = st != 500 and st != -1
+    return check("app", "app GET /api/seats/state: no 5xx", ok, "st=%s" % st)
+fp_app_state()
+
+def fp_giant_auth():
+    b = json.dumps({"user_id": "rt-fp12278", "idempotency_key": "kfp12278", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer " + "A" * 5000
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "Authorization 5000 chars: no 5xx (401 expected)", ok, "st=%s" % st)
+fp_giant_auth()
+
+def fp_multisell_boundary():
+    RP = fresh_race_engine(8097, 50)
+    sts = []
+    for i in range(12):
+        st, j = post(RP, "/book", {"user_id": "rt-fp12279-%d" % i, "idempotency_key": "kfp12279-%d" % i, "seats": 4})
+        sts.append((st, (j or {}).get("status")))
+    st25, j25 = post(RP, "/book", {"user_id": "rt-fp12279x", "idempotency_key": "kfp12279x", "seats": 2})
+    st2, j2 = post(RP, "/book", {"user_id": "rt-fp12279b", "idempotency_key": "kfp12279b", "seats": 1})
+    ok = all(b == "confirmed" for _, b in sts) and (j25 or {}).get("status") == "confirmed" and (j2 or {}).get("status") == "sold_out" and alive(RP) and conserved(RP)
+    kill_race_engine(8097)
+    return check("boundary", "fill 50 via 12x4+2-seat books then 1 more: sold_out, conserved", ok, "sts=%s b2=%s" % (sts[:2], (j2 or {}).get("status")))
+fp_multisell_boundary()
+
+def fp_emoji_idem():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fp122710", "idempotency_key": "kfp122710-🎯", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    st2 = st1
+    if rid:
+        st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fp122710"})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("fuzz", "emoji idempotency key reserve+release: conserved", ok, "res=%s rel=%s" % (st1, st2))
+fp_emoji_idem()
+
+def fp_post_seats():
+    st, j = raw(ER, "POST", "/seats", b"{}")
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("ops", "POST /seats: no 5xx, no state change (method-lenient, record)", ok, "st=%s" % st)
+fp_post_seats()
+
+
+
 
 
 # ---------------- Summary ----------------

@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC over /book sent to /BOOK: no 5xx (404 sane)",
+  true,
+  "st=404"
+ ],
+ [
+  "auth",
+  "timestamp '0': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "MAC hex uppercased: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "timestamp '1234.5': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "state",
+  "reserve 2, release, re-reserve 2: conserved",
+  true,
+  "res1=200 res2=200"
+ ],
+ [
+  "race",
+  "3 concurrent confirms same rid: no 5xx, conserved",
+  true,
+  "sts=[200, 200, 200]"
+ ],
+ [
+  "wl",
+  "waitlist 3 pending + book 3: no 5xx, sane",
+  true,
+  "wl=409 book=200"
+ ],
+ [
+  "app",
+  "app GET /api/seats/state: no 5xx",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "Authorization 5000 chars: no 5xx (401 expected)",
+  true,
+  "st=401"
+ ],
+ [
+  "boundary",
+  "fill 50 via 12x4-seat books then 1 more: sold_out, conserved",
+  true,
+  "sts=[(200, 'confirmed'), (200, 'confirmed')] b2=sold_out"
+ ],
+ [
+  "fuzz",
+  "emoji idempotency key reserve+release: conserved",
+  true,
+  "res=200 rel=200"
+ ],
+ [
+  "ops",
+  "POST /seats: no 5xx, no state change (method-lenient, record)",
+  true,
+  "st=200"
+ ]
+]

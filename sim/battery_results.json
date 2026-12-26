@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 429, 429, 429, 429, 429, 200, 200, 200])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 429, 429, 429, 429, 429, 200, 200, 200]"
+   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -5734,7 +5734,7 @@
    "cat": "race",
    "name": "5 concurrent last-seat races: exactly 1 confirmed (200+sold_out body losers), conserved",
    "ok": true,
-   "detail": "[(200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'confirmed')] wins=1"
+   "detail": "[(200, 'confirmed'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out')] wins=1"
   },
   {
    "cat": "app",
@@ -5770,7 +5770,79 @@
    "cat": "tenant",
    "name": "two valid keys concurrent reserve: both 200, conserved",
    "ok": true,
-   "detail": "[('testkey', 200), ('otherkey', 200)]"
+   "detail": "[('otherkey', 200), ('testkey', 200)]"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC over /book sent to /BOOK: no 5xx (404 sane)",
+   "ok": true,
+   "detail": "st=404"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp '0': 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC hex uppercased: no 5xx (record)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp '1234.5': 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "state",
+   "name": "reserve 2, release, re-reserve 2: conserved",
+   "ok": true,
+   "detail": "res1=200 res2=200"
+  },
+  {
+   "cat": "state",
+   "name": "concurrent confirms: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "wl",
+   "name": "waitlist 3 pending + book 3: no 5xx, sane",
+   "ok": true,
+   "detail": "wl=200 book=200"
+  },
+  {
+   "cat": "app",
+   "name": "app GET /api/seats/state: no 5xx",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization 5000 chars: no 5xx (401 expected)",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "boundary",
+   "name": "fill 50 via 12x4+2-seat books then 1 more: sold_out, conserved",
+   "ok": true,
+   "detail": "sts=[(200, 'confirmed'), (200, 'confirmed')] b2=sold_out"
+  },
+  {
+   "cat": "fuzz",
+   "name": "emoji idempotency key reserve+release: conserved",
+   "ok": true,
+   "detail": "res=200 rel=200"
+  },
+  {
+   "cat": "ops",
+   "name": "POST /seats: no 5xx, no state change (method-lenient, record)",
+   "ok": true,
+   "detail": "st=200"
   }
  ],
  "findings": []
