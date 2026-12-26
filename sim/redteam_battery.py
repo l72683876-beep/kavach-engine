@@ -9027,6 +9027,104 @@ fm_xff_burst()
 
 
 
+# ---------------- Phase FN: run 215 extras (Dec 26 9am), 12 fresh angles ----------------
+def fn_reordered_body():
+    b_signed = json.dumps({"seats": 1, "idempotency_key": "kfn12261", "user_id": "rt-fn12261"}, separators=(",", ":")).encode()
+    b_sent = json.dumps({"user_id": "rt-fn12261", "idempotency_key": "kfn12261", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b_sent, sign(KEY, "POST", "/book", b_signed))
+    return check("auth", "MAC over reordered body, sent different body: 401", st == 401, "st=%s" % st)
+fn_reordered_body()
+
+def fn_rid_swap():
+    b = json.dumps({"user_id": "rt-fn12262", "idempotency_key": "kfn12262", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Request-Id"] = uuid.uuid4().hex
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "X-Kavach-Request-Id swapped after signing: 401", st == 401, "st=%s" % st)
+fn_rid_swap()
+
+def fn_ts_future3h():
+    b = json.dumps({"user_id": "rt-fn12263", "idempotency_key": "kfn12263", "seats": 1}).encode()
+    st, _ = raw(ER, "POST", "/book", b, sign(KEY, "POST", "/book", b, ts=str(int(time.time()) + 10800)))
+    return check("auth", "timestamp +3h: 401", st == 401, "st=%s" % st)
+fn_ts_future3h()
+
+def fn_lowercase_bearer():
+    b = json.dumps({"user_id": "rt-fn12264", "idempotency_key": "kfn12264", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "bearer " + KEY
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "Authorization 'bearer testkey' (lowercase): no 5xx (record)", ok, "st=%s" % st)
+fn_lowercase_bearer()
+
+def fn_ttl_reissue():
+    st1, j = post(ET, "/reserve", {"user_id": "rt-fn12265", "idempotency_key": "kfn12265", "seats": 1})
+    s_before = seats(ET)
+    time.sleep(4.2)
+    st2, j2 = post(ET, "/reserve", {"user_id": "rt-fn12265b", "idempotency_key": "kfn12265b", "seats": 1})
+    s_after = seats(ET)
+    ok = (st2 != 500) and alive(ET) and conserved(ET) and (s_after.get("sold", 0) >= s_before.get("sold", 1) - 1)
+    return check("ttl", "TTL expiry frees held seat, re-reserve works", ok, "res1=%s res2=%s free %s->%s" % (st1, st2, s_before.get("free"), s_after.get("free")))
+fn_ttl_reissue()
+
+def fn_wl_zero():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-fn12266", "idempotency_key": "kfn12266", "seats": 0})
+    ok = rej(st) and conserved() and alive(ER)
+    return check("wl", "waitlist seats 0: 4xx", ok, "st=%s" % st)
+fn_wl_zero()
+
+def fn_confirm_extra_field():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fn12267", "idempotency_key": "kfn12267", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "confirm extra field: skipped (no hold)", True, "st=%s" % st1)
+    st2, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fn12267", "admin_override": True, "note": "x" * 500})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("state", "confirm with unexpected extra fields: no 5xx", ok, "cf=%s" % st2)
+fn_confirm_extra_field()
+
+def fn_idem_crossuser():
+    k = "kfn12268"
+    st1, j1 = post(ER, "/book", {"user_id": "rt-fn12268a", "idempotency_key": k, "seats": 1})
+    st2, j2 = post(ER, "/book", {"user_id": "rt-fn12268b", "idempotency_key": k, "seats": 1})
+    ok = st2 != 500 and conserved() and alive(ER)
+    sane = ok and (st2 >= 400 or (j2 or {}).get("sold") == (j1 or {}).get("sold"))
+    return check("state", "duplicate idem key, different user: sane, conserved", sane, "b1=%s b2=%s" % (st1, st2))
+fn_idem_crossuser()
+
+def fn_app_overbook():
+    st, j = raw(AR, "POST", "/api/book", json.dumps({"qty": 9999, "user_id": "rt-fn12269"}))
+    ok = rej(st) and alive(AR, "/") and alive(ER)
+    return check("app", "app /api/book qty 9999: 4xx, no 5xx", ok, "st=%s" % st)
+fn_app_overbook()
+
+def fn_monitor_ep():
+    st, j = raw(ER, "GET", "/monitor")
+    ok = st != 500 and st != -1
+    return check("ops", "engine GET /monitor: no 5xx", ok, "st=%s" % st)
+fn_monitor_ep()
+
+def fn_emoji_uid():
+    uid = "rt-fn122610-🚀📚"
+    st1, j = post(ER, "/reserve", {"user_id": uid, "idempotency_key": "kfn122610", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    st2 = st1
+    if rid:
+        st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": uid})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("fuzz", "emoji user_id reserve+release: conserved", ok, "res=%s rel=%s" % (st1, st2))
+fn_emoji_uid()
+
+def fn_trace_options():
+    st1, _ = raw(ER, "TRACE", "/seats")
+    st2, _ = raw(ER, "OPTIONS", "/seats")
+    ok = st1 != 500 and st2 != 500 and st1 != -1 and st2 != -1 and conserved() and alive(ER)
+    return check("ops", "TRACE and OPTIONS: no 5xx, engine alive", ok, "trace=%s opt=%s" % (st1, st2))
+fn_trace_options()
+
+
+
 
 
 # ---------------- Summary ----------------

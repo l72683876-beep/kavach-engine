@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC over reordered body, sent different body: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "X-Kavach-Request-Id swapped after signing: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp +3h: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "Authorization 'bearer testkey' (lowercase): no 5xx (record)",
+  true,
+  "st=401"
+ ],
+ [
+  "ttl",
+  "TTL expiry frees held seat, re-reserve works",
+  true,
+  "res1=200 res2=200 free 9->9"
+ ],
+ [
+  "wl",
+  "waitlist seats 0: 4xx",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "confirm with unexpected extra fields: no 5xx",
+  true,
+  "cf=400"
+ ],
+ [
+  "state",
+  "duplicate idem key, different user: sane, conserved",
+  true,
+  "b1=200 b2=409"
+ ],
+ [
+  "app",
+  "app /api/book qty 9999: 4xx, no 5xx",
+  true,
+  "st=405"
+ ],
+ [
+  "ops",
+  "engine GET /monitor: no 5xx",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "emoji user_id reserve+release: conserved",
+  true,
+  "res=200 rel=200"
+ ],
+ [
+  "ops",
+  "TRACE and OPTIONS: no 5xx, engine alive",
+  true,
+  "trace=405 opt=405"
+ ]
+]

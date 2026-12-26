@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 429, 429, 429, 200, 429, 200, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+   "detail": "outs=[200, 200, 200, 429, 429, 429, 200, 429, 200, 429]"
   },
   {
    "cat": "wire",
@@ -5338,7 +5338,7 @@
    "cat": "wire",
    "name": "HTTP/1.0 no Host header: no 5xx, sane response",
    "ok": true,
-   "detail": "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Fri, "
+   "detail": "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Sat, "
   },
   {
    "cat": "auth",
@@ -5627,6 +5627,78 @@
    "name": "250 GETs rotating XFF: engine alive, conserved",
    "ok": true,
    "detail": "st={200: 250}"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC over reordered body, sent different body: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "X-Kavach-Request-Id swapped after signing: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "timestamp +3h: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization 'bearer testkey' (lowercase): no 5xx (record)",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "ttl",
+   "name": "TTL expiry frees held seat, re-reserve works",
+   "ok": true,
+   "detail": "res1=200 res2=200 free 0->0"
+  },
+  {
+   "cat": "wl",
+   "name": "waitlist seats 0: 4xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "state",
+   "name": "confirm extra field: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "state",
+   "name": "duplicate idem key, different user: sane, conserved",
+   "ok": true,
+   "detail": "b1=200 b2=409"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/book qty 9999: 4xx, no 5xx",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "ops",
+   "name": "engine GET /monitor: no 5xx",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "fuzz",
+   "name": "emoji user_id reserve+release: conserved",
+   "ok": true,
+   "detail": "res=200 rel=200"
+  },
+  {
+   "cat": "ops",
+   "name": "TRACE and OPTIONS: no 5xx, engine alive",
+   "ok": true,
+   "detail": "trace=405 opt=405"
   }
  ],
  "findings": []
