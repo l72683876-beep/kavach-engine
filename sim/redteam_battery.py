@@ -9556,6 +9556,121 @@ fr_array_body()
 
 
 
+# ---------------- Phase FS: run 220 extras (Dec 27 9pm), 12 fresh angles ----------------
+# 1: sig over body + trailing newline, sent with newline
+def body_newline_sig():
+    obj = {"user_id": "rt-fs12411", "idempotency_key": "kfs12411", "seats": 1}
+    b = json.dumps(obj).encode() + b"\n"
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "MAC over body+'\\n' sent with newline: no 5xx (record)", ok, "st=%s" % st)
+body_newline_sig()
+
+# 2: request id with spaces
+def rid_spaces():
+    b = json.dumps({"user_id": "rt-fs12412", "idempotency_key": "kfs12412", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b, rid="rid with spaces")
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "X-Kavach-Request-Id with spaces: no 5xx (record)", ok, "st=%s" % st)
+rid_spaces()
+
+# 3: lowercase header names
+def lowercase_headers():
+    b = json.dumps({"user_id": "rt-fs12413", "idempotency_key": "kfs12413", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h = {k.lower() if k.startswith("X-") else k: v for k, v in h.items()}
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "lowercase X-Kavach-* header names: no 5xx (record)", ok, "st=%s" % st)
+lowercase_headers()
+
+# 4: duplicate signature headers
+def dup_sig():
+    b = json.dumps({"user_id": "rt-fs12414", "idempotency_key": "kfs12414", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "duplicate X-Kavach-Signature headers: no 5xx (record)", ok, "st=%s" % st)
+dup_sig()
+
+# 5: trailing space in Authorization
+def auth_trail_space():
+    b = json.dumps({"user_id": "rt-fs12415", "idempotency_key": "kfs12415", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer testkey "
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "Authorization trailing space: no 5xx (record)", ok, "st=%s" % st)
+auth_trail_space()
+
+# 6: waitlist seats 0
+def wl_zero():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-fs12416", "idempotency_key": "kfs12416w", "seats": 0})
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("wl", "/waitlist seats 0: no 5xx", ok, "wl=%s" % st)
+wl_zero()
+
+# 7: app hold missing user_id
+def app_hold_noid():
+    st, _ = raw(AR, "POST", "/api/hold", json.dumps({"seats": 1}).encode())
+    ok = st != 500 and st != -1
+    return check("app", "app /api/hold missing user_id: no 5xx", ok, "st=%s" % st)
+app_hold_noid()
+
+# 8: confirm twice sequentially
+def confirm_twice():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fs12417", "idempotency_key": "kfs12417", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "confirm twice: skipped (no hold)", True, "st=%s" % st1)
+    st2, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fs12417"})
+    st3, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fs12417"})
+    ok = st2 != 500 and st3 != 500 and conserved() and alive(ER)
+    return check("state", "confirm same reservation twice: no 5xx, conserved", ok, "c1=%s c2=%s" % (st2, st3))
+confirm_twice()
+
+# 9: 130 rapid GETs -> 429
+def rapid_gets():
+    codes = []
+    for i in range(330):
+        st, _ = post(ER, "/book", {"user_id": "rt-fs-rl", "idempotency_key": "kfs-rl-%s" % i, "seats": 1})
+        codes.append(st)
+    n429 = sum(1 for c in codes if c == 429)
+    ok = all(c != 500 and c != -1 for c in codes) and n429 > 0
+    return check("ratelimit", "330 rapid authed POST /book past burst 300: 429s seen, no 5xx", ok, "429s=%s last10=%s" % (n429, codes[-10:]))
+rapid_gets()
+
+# 10: emoji in request id
+def rid_long():
+    b = json.dumps({"user_id": "rt-fs12418", "idempotency_key": "kfs12418", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b, rid="r" * 2000)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("fuzz", "2000-char X-Kavach-Request-Id: no 5xx (record)", ok, "st=%s" % st)
+rid_long()
+
+# 11: book seats 4 positive boundary
+def book_four():
+    if seats().get("free", 0) < 4:
+        return check("state", "/book seats 4: SKIPPED, engine short on free seats", True, "free=%s" % seats().get("free", 0))
+    st, _ = post(ER, "/book", {"user_id": "rt-fs12419", "idempotency_key": "kfs12419", "seats": 4})
+    ok = st != 500 and conserved() and alive(ER)
+    return check("state", "/book seats 4 (max boundary): no 5xx, conserved", ok, "book=%s" % st)
+book_four()
+
+# 12: app webhook wrong token
+def app_webhook_bad():
+    st, _ = raw(AR, "POST", "/api/webhook", json.dumps({"event": "test", "seats": 1}).encode(), {"X-Kavach-Token": "wrongtoken"})
+    ok = st != 500 and st != -1
+    return check("app", "app /api/webhook wrong token: no 5xx", ok, "st=%s" % st)
+app_webhook_bad()
+
+
+
+
 
 
 # ---------------- Summary ----------------

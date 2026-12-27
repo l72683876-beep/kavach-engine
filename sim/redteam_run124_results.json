@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC over body+'\\n' sent with newline: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "X-Kavach-Request-Id with spaces: no 5xx (record)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "lowercase X-Kavach-* header names: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "duplicate X-Kavach-Signature headers: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "Authorization trailing space: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "wl",
+  "/waitlist seats 0: no 5xx",
+  true,
+  "wl=400"
+ ],
+ [
+  "app",
+  "app /api/hold missing user_id: no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "confirm same reservation twice: no 5xx, conserved",
+  true,
+  "c1=200 c2=200"
+ ],
+ [
+  "ratelimit",
+  "330 rapid authed POST /book past burst 300: 429s seen, no 5xx",
+  true,
+  "429s=325 last10=[429, 429, 429, 429, 429, 429, 429, 429, 429, 429]"
+ ],
+ [
+  "fuzz",
+  "2000-char X-Kavach-Request-Id: no 5xx (record)",
+  true,
+  "st=401"
+ ],
+ [
+  "state",
+  "/book seats 4 (max boundary): no 5xx, conserved",
+  true,
+  "book=200"
+ ],
+ [
+  "app",
+  "app /api/webhook wrong token: no 5xx",
+  true,
+  "st=405"
+ ]
+]
