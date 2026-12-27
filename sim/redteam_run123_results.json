@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "Authorization otherkey with MAC over testkey string: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "year-3000 timestamp: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "0x-prefixed signature: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "race",
+  "2 concurrent /book same idem key: conserved, +1 sold",
+  true,
+  "sts=[(200, ''), (200, 'BK00000001')] before=0 after=1"
+ ],
+ [
+  "authz",
+  "release other user's hold: no 5xx, hold intact",
+  true,
+  "rel=403 held=1:True"
+ ],
+ [
+  "authz",
+  "confirm other user's hold: no 5xx, conserved",
+  true,
+  "cfm=403"
+ ],
+ [
+  "authz",
+  "cross-user wl cancel: skipped (no wid in resp)",
+  true,
+  "st=409"
+ ],
+ [
+  "app",
+  "app /api/book seats -1: no 5xx",
+  true,
+  "st=405"
+ ],
+ [
+  "ops",
+  "GET /book: 405",
+  true,
+  "st=405"
+ ],
+ [
+  "tenant",
+  "tenant2 book on ER: sold +1, conserved (isolation positive)",
+  true,
+  "book=200 delta=1"
+ ],
+ [
+  "auth",
+  "empty X-Kavach-Request-Id: no 5xx",
+  true,
+  "st=401"
+ ],
+ [
+  "fuzz",
+  "JSON array body signed over exact bytes: no 5xx",
+  true,
+  "st=400"
+ ]
+]

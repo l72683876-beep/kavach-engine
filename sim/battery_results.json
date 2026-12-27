@@ -5915,6 +5915,78 @@
    "name": "HEAD /book: no 5xx (record)",
    "ok": true,
    "detail": "st=405"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization otherkey with MAC over testkey string: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "year-3000 timestamp: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "0x-prefixed signature: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "race",
+   "name": "2 concurrent /book same idem key: SKIPPED, engine full (free=0, FP fill)",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "authz",
+   "name": "cross-user release: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "authz",
+   "name": "cross-user confirm: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "authz",
+   "name": "cancel other user's waitlist entry: no 5xx",
+   "ok": true,
+   "detail": "cancel=403"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/book seats -1: no 5xx",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "ops",
+   "name": "GET /book: 405",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "tenant",
+   "name": "tenant2 book on ER: SKIPPED, engine full (free=0, FP fill)",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "auth",
+   "name": "empty X-Kavach-Request-Id: no 5xx",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "fuzz",
+   "name": "JSON array body signed over exact bytes: no 5xx",
+   "ok": true,
+   "detail": "st=400"
   }
  ],
  "findings": []

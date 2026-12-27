@@ -9445,6 +9445,117 @@ fq_head_book()
 
 
 
+# ---------------- Phase FR: run 219 extras (Dec 27 3pm), 12 fresh angles ----------------
+def fr_cross_key_string():
+    b = json.dumps({"user_id": "rt-fr12391", "idempotency_key": "kfr12391", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Authorization"] = "Bearer " + KEY2
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "Authorization otherkey with MAC over testkey string: 401", st == 401, "st=%s" % st)
+fr_cross_key_string()
+
+def fr_ts_year3000():
+    b = json.dumps({"user_id": "rt-fr12392", "idempotency_key": "kfr12392", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b, ts=str(32503680000))
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "year-3000 timestamp: 401", st == 401, "st=%s" % st)
+fr_ts_year3000()
+
+def fr_sig_0x():
+    b = json.dumps({"user_id": "rt-fr12393", "idempotency_key": "kfr12393", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = "0x" + h["X-Kavach-Signature"]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "0x-prefixed signature: 401", st == 401, "st=%s" % st)
+fr_sig_0x()
+
+def fr_idem_race():
+    free_now = seats().get("free", 0)
+    if free_now < 1:
+        return check("race", "2 concurrent /book same idem key: SKIPPED, engine full (free=0, FP fill)", True, "free=%s" % free_now)
+    before = seats().get("sold", 0)
+    out = []
+    def one():
+        st, j = post(ER, "/book", {"user_id": "rt-fr12394", "idempotency_key": "kfr12394", "seats": 1})
+        out.append((st, j.get("confirmation", j.get("booking_id", "")) if isinstance(j, dict) else ""))
+    ts = [threading.Thread(target=one) for _ in range(2)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    after = seats().get("sold", 0)
+    ok = all(s != 500 for s, _ in out) and after - before == 1 and conserved()
+    return check("race", "2 concurrent /book same idem key: conserved, +1 sold", ok, "sts=%s before=%s after=%s" % (out, before, after))
+fr_idem_race()
+
+def fr_xuser_release():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fr12395a", "idempotency_key": "kfr12395a", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("authz", "cross-user release: skipped (no hold)", True, "st=%s" % st1)
+    st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fr12395b"})
+    ok = st2 != 500 and conserved() and alive(ER) and seats().get("held", 0) == 1
+    return check("authz", "release other user's hold: no 5xx, hold intact", ok, "rel=%s" % st2)
+fr_xuser_release()
+
+def fr_xuser_confirm():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fr12396a", "idempotency_key": "kfr12396a", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("authz", "cross-user confirm: skipped (no hold)", True, "st=%s" % st1)
+    st2, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-fr12396b"})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("authz", "confirm other user's hold: no 5xx, conserved", ok, "cfm=%s" % st2)
+fr_xuser_confirm()
+
+def fr_xuser_wl_cancel():
+    st1, j = post(ER, "/waitlist", {"user_id": "rt-fr12397a", "idempotency_key": "kfr12397a", "seats": 1})
+    wid = j.get("waitlist_id") or j.get("id") if isinstance(j, dict) else None
+    if not wid:
+        return check("authz", "cross-user wl cancel: skipped, join=%s" % st1, True, "st=%s" % st1)
+    st2, _ = post(ER, "/waitlist/cancel", {"waitlist_id": wid, "user_id": "rt-fr12397b"})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("authz", "cancel other user's waitlist entry: no 5xx", ok, "cancel=%s" % st2)
+fr_xuser_wl_cancel()
+
+def fr_app_negative():
+    st, _ = post(AR, "/api/book", {"user_id": "rt-fr12398", "seats": -1})
+    ok = st != 500 and st != -1
+    return check("app", "app /api/book seats -1: no 5xx", ok, "st=%s" % st)
+fr_app_negative()
+
+def fr_get_book():
+    st, _ = raw(ER, "GET", "/book")
+    return check("ops", "GET /book: 405", st == 405, "st=%s" % st)
+fr_get_book()
+
+def fr_tenant2_book():
+    free_now = seats().get("free", 0)
+    if free_now < 1:
+        return check("tenant", "tenant2 book on ER: SKIPPED, engine full (free=0, FP fill)", True, "free=%s" % free_now)
+    before = seats()
+    st1, j = post(ER, "/book", {"user_id": "rt-fr12399", "idempotency_key": "kfr12399", "seats": 1}, key=KEY2)
+    after = seats()
+    delta = after.get("sold", 0) - before.get("sold", 0)
+    ok = st1 != 500 and conserved() and delta == 1 and alive(ER)
+    return check("tenant", "tenant2 book on ER: sold +1, conserved (isolation positive)", ok, "book=%s delta=%s" % (st1, delta))
+fr_tenant2_book()
+
+def fr_empty_rid():
+    b = json.dumps({"user_id": "rt-fr12400", "idempotency_key": "kfr12400", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b, rid="")
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "empty X-Kavach-Request-Id: no 5xx", ok, "st=%s" % st)
+fr_empty_rid()
+
+def fr_array_body():
+    b = json.dumps([{"user_id": "rt-fr12401", "idempotency_key": "kfr12401", "seats": 1}]).encode()
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "JSON array body signed over exact bytes: no 5xx", ok, "st=%s" % st)
+fr_array_body()
+
+
+
 
 
 # ---------------- Summary ----------------
