@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC over lowercase 'post' sent as POST: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "reused rid with fresh ts+sig: no 5xx (record)",
+  true,
+  "first=200 replay=401"
+ ],
+ [
+  "auth",
+  "duplicate X-Kavach-Timestamp headers: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "BOM-prefixed body: no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "auth",
+  "Content-Type charset variant with valid sig: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "ttl",
+  "TTL expired then release: sane, conserved",
+  true,
+  "rel=409"
+ ],
+ [
+  "wl",
+  "waitlist seats 4 (per-request max): no 5xx",
+  true,
+  "wl=409"
+ ],
+ [
+  "app",
+  "app GET /api/seats: 200 (positive control)",
+  true,
+  "st=200"
+ ],
+ [
+  "ops",
+  "GET /monitor twice: both 200",
+  true,
+  "st=200,200"
+ ],
+ [
+  "fuzz",
+  "1000-char idempotency key: sane, conserved",
+  true,
+  "res=400 rel=400"
+ ],
+ [
+  "fuzz",
+  "500-char user_id: sane, conserved",
+  true,
+  "res=200 rel=200"
+ ],
+ [
+  "ops",
+  "HEAD /book: no 5xx (record)",
+  true,
+  "st=405"
+ ]
+]

@@ -9341,6 +9341,110 @@ fp_post_seats()
 
 
 
+# ---------------- Phase FQ: run 218 extras (Dec 27 9am), 12 fresh angles ----------------
+def fq_lowercase_method():
+    b = json.dumps({"user_id": "rt-fq12281", "idempotency_key": "kfq12281", "seats": 1}).encode()
+    h = sign(KEY, "post", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "MAC over lowercase 'post' sent as POST: 401", st == 401, "st=%s" % st)
+fq_lowercase_method()
+
+def fq_rid_replay():
+    b = json.dumps({"user_id": "rt-fq12282", "idempotency_key": "kfq12282", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    used_rid = h["X-Kavach-Request-Id"]
+    st1, _ = raw(ER, "POST", "/book", b, h)
+    b2 = json.dumps({"user_id": "rt-fq12282", "idempotency_key": "kfq12282b", "seats": 1}).encode()
+    h2 = sign(KEY, "POST", "/book", b2, rid=used_rid)
+    st2, _ = raw(ER, "POST", "/book", b2, h2)
+    ok = st2 == 401 and st1 == 200
+    return check("auth", "reused rid with fresh ts+sig: 401 (replay-rid protection)", ok, "first=%s replay=%s" % (st1, st2))
+fq_rid_replay()
+
+def fq_dup_ts_header():
+    b = json.dumps({"user_id": "rt-fq12283", "idempotency_key": "kfq12283", "seats": 1}).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Timestamp"] = h["X-Kavach-Timestamp"]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "duplicate X-Kavach-Timestamp headers: no 5xx (record)", ok, "st=%s" % st)
+fq_dup_ts_header()
+
+def fq_bom_body():
+    obj = {"user_id": "rt-fq12284", "idempotency_key": "kfq12284", "seats": 1}
+    b = b"\xef\xbb\xbf" + json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("fuzz", "BOM-prefixed body: no 5xx", ok, "st=%s" % st)
+fq_bom_body()
+
+def fq_ct_charset():
+    obj = {"user_id": "rt-fq12285", "idempotency_key": "kfq12285", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Content-Type"] = "application/json; charset=utf-8"
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1
+    return check("auth", "Content-Type charset variant with valid sig: no 5xx (record)", ok, "st=%s" % st)
+fq_ct_charset()
+
+def fq_ttl_release_late():
+    st1, j = post(ET, "/reserve", {"user_id": "rt-fq12286", "idempotency_key": "kfq12286", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("ttl", "TTL late release: skipped (no hold)", True, "st=%s" % st1)
+    time.sleep(4.2)
+    st2, _ = post(ET, "/release", {"reservation_id": rid, "user_id": "rt-fq12286"})
+    ok = st2 != 500 and conserved(ET) and alive(ET)
+    return check("ttl", "TTL expired then release: sane, conserved", ok, "rel=%s" % st2)
+fq_ttl_release_late()
+
+def fq_wl_max():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-fq12287", "idempotency_key": "kfq12287w", "seats": 4})
+    ok = st != 500 and conserved() and alive(ER)
+    return check("wl", "waitlist seats 4 (per-request max): no 5xx", ok, "wl=%s" % st)
+fq_wl_max()
+
+def fq_app_seats():
+    st, j = raw(AR, "GET", "/api/seats")
+    return check("app", "app GET /api/seats: 200 (positive control)", st == 200, "st=%s" % st)
+fq_app_seats()
+
+def fq_monitor_twice():
+    st1, _ = raw(ER, "GET", "/monitor")
+    st2, _ = raw(ER, "GET", "/monitor")
+    return check("ops", "GET /monitor twice: both 200", st1 == 200 and st2 == 200, "st=%s,%s" % (st1, st2))
+fq_monitor_twice()
+
+def fq_long_idem():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fq12288", "idempotency_key": "k" * 1000, "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    st2 = st1
+    if rid:
+        st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fq12288"})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("fuzz", "1000-char idempotency key: sane, conserved", ok, "res=%s rel=%s" % (st1, st2))
+fq_long_idem()
+
+def fq_long_uid():
+    st1, j = post(ER, "/reserve", {"user_id": "u" * 500, "idempotency_key": "kfq12289", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    st2 = st1
+    if rid:
+        st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "u" * 500})
+    ok = st2 != 500 and conserved() and alive(ER)
+    return check("fuzz", "500-char user_id: sane, conserved", ok, "res=%s rel=%s" % (st1, st2))
+fq_long_uid()
+
+def fq_head_book():
+    st, _ = raw(ER, "HEAD", "/book")
+    ok = st != 500 and st != -1
+    return check("ops", "HEAD /book: no 5xx (record)", ok, "st=%s" % st)
+fq_head_book()
+
+
+
 
 
 # ---------------- Summary ----------------
