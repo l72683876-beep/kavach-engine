@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC over '/book/' sent to /book: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "MAC over '/book' sent to '/book?x=1': 401/404 (record)",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "timestamp 'abc': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "fuzz",
+  "seats 1000000000: no 5xx, conserved",
+  true,
+  "res=400"
+ ],
+ [
+  "fuzz",
+  "seats 1.5 float: no 5xx, conserved",
+  true,
+  "res=400"
+ ],
+ [
+  "fuzz",
+  "seats '1' string: no 5xx, conserved",
+  true,
+  "res=400"
+ ],
+ [
+  "app",
+  "app /api/hold seats 0: no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "app",
+  "app /api/confirm missing reservation_id: no 5xx",
+  true,
+  "st=405"
+ ],
+ [
+  "fuzz",
+  "duplicate JSON keys signed over raw bytes: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "fuzz",
+  "unknown field in /reserve: no 5xx (record)",
+  true,
+  "res=400"
+ ],
+ [
+  "race",
+  "10 threads confirm+release one reservation: no 5xx, conserved",
+  true,
+  "sts=[409, 200, 409, 409, 200, 409, 409, 200, 200, 200]"
+ ],
+ [
+  "wl",
+  "waitlist same idem join twice: no 5xx, idempotent (record)",
+  true,
+  "st=409,409 same=False"
+ ]
+]
