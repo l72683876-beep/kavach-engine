@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC over '/book' sent to '/book/': no 5xx (record)",
+  true,
+  "st=404"
+ ],
+ [
+  "auth",
+  "ts=1 (epoch, far past): 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "truncated signature (32 hex): 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "all-zero signature: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "app",
+  "app /api/book seats 5 (over max): no 5xx",
+  true,
+  "st=405"
+ ],
+ [
+  "state",
+  "/reserve seats 4 (max, positive): no 5xx, conserved",
+  true,
+  "res=200 rel=200"
+ ],
+ [
+  "wl",
+  "4 concurrent wl joins same user: no 5xx",
+  true,
+  "sts=[409, 409, 409, 409]"
+ ],
+ [
+  "state",
+  "release same hold twice: no 5xx, conserved",
+  true,
+  "r1=200 r2=200"
+ ],
+ [
+  "state",
+  "confirm after release: no 5xx, conserved",
+  true,
+  "cfm=409"
+ ],
+ [
+  "app",
+  "app /api/hold seats 5: no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "ratelimit",
+  "60 rapid POST /book same user_id: user-limiter 429s, no 5xx",
+  true,
+  "429s=55 last10=[429, 429, 429, 429, 429, 429, 429, 429, 429, 429]"
+ ],
+ [
+  "ops",
+  "/seats?sku=nope: 404/400, no 5xx",
+  true,
+  "st=404"
+ ]
+]

@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 429, 429, 429, 429, 200, 200, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 429, 429, 429, 429, 200, 200, 429]"
+   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -5734,7 +5734,7 @@
    "cat": "race",
    "name": "5 concurrent last-seat races: exactly 1 confirmed (200+sold_out body losers), conserved",
    "ok": true,
-   "detail": "[(200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'confirmed')] wins=1"
+   "detail": "[(200, 'sold_out'), (200, 'confirmed'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out')] wins=1"
   },
   {
    "cat": "app",
@@ -5770,7 +5770,7 @@
    "cat": "tenant",
    "name": "two valid keys concurrent reserve: both 200, conserved",
    "ok": true,
-   "detail": "[('testkey', 200), ('otherkey', 200)]"
+   "detail": "[('otherkey', 200), ('testkey', 200)]"
   },
   {
    "cat": "auth",
@@ -6040,7 +6040,7 @@
    "cat": "ratelimit",
    "name": "330 rapid authed POST /book past burst 300: 429s seen, no 5xx",
    "ok": true,
-   "detail": "429s=325 last10=[429, 429, 429, 429, 429, 429, 429, 429, 429, 429]"
+   "detail": "429s=324 last10=[429, 429, 429, 429, 429, 429, 429, 429, 429, 429]"
   },
   {
    "cat": "fuzz",
@@ -6124,13 +6124,85 @@
    "cat": "race",
    "name": "mixed reserve/release race: skipped (no hold)",
    "ok": true,
-   "detail": "st=429"
+   "detail": "st=200"
   },
   {
    "cat": "wl",
    "name": "waitlist same idem join twice: no 5xx, idempotent (record)",
    "ok": true,
-   "detail": "st=200,429 same=False"
+   "detail": "st=200,200 same=True"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC over '/book' sent to '/book/': no 5xx (record)",
+   "ok": true,
+   "detail": "st=404"
+  },
+  {
+   "cat": "auth",
+   "name": "ts=1 (epoch, far past): 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "truncated signature (32 hex): 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "all-zero signature: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/book seats 5 (over max): no 5xx",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "state",
+   "name": "/reserve seats 4: SKIPPED, engine short on free seats",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "wl",
+   "name": "4 concurrent wl joins same user: no 5xx",
+   "ok": true,
+   "detail": "sts=[200, 200, 200, 200]"
+  },
+  {
+   "cat": "state",
+   "name": "release twice: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "state",
+   "name": "confirm after release: skipped (no hold)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/hold seats 5: no 5xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "ratelimit",
+   "name": "60 rapid POST /book same user_id: user-limiter 429s, no 5xx",
+   "ok": true,
+   "detail": "429s=55 last10=[429, 429, 429, 429, 429, 429, 429, 429, 429, 429]"
+  },
+  {
+   "cat": "ops",
+   "name": "/seats?sku=nope: 404/400, no 5xx",
+   "ok": true,
+   "detail": "st=404"
   }
  ],
  "findings": []
