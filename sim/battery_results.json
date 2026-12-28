@@ -1558,7 +1558,7 @@
    "cat": "race",
    "name": "10 parallel reserves, same idempotency_key: at most 1 hold, conserved",
    "ok": true,
-   "detail": "held+0 outs=[401, 200, 401, 401, 401, 401, 401, 401, 401, 401]"
+   "detail": "held+0 outs=[200, 401, 401, 401, 401, 401, 401, 401, 401, 401]"
   },
   {
    "cat": "app",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 429, 429, 200, 429, 429, 429, 200])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+   "detail": "outs=[200, 200, 200, 429, 429, 200, 429, 429, 429, 200]"
   },
   {
    "cat": "wire",
@@ -5734,7 +5734,7 @@
    "cat": "race",
    "name": "5 concurrent last-seat races: exactly 1 confirmed (200+sold_out body losers), conserved",
    "ok": true,
-   "detail": "[(200, 'sold_out'), (200, 'confirmed'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out')] wins=1"
+   "detail": "[(200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'sold_out'), (200, 'confirmed')] wins=1"
   },
   {
    "cat": "app",
@@ -6203,6 +6203,78 @@
    "name": "/seats?sku=nope: 404/400, no 5xx",
    "ok": true,
    "detail": "st=404"
+  },
+  {
+   "cat": "replay",
+   "name": "exact full replay (same bytes+headers): no double sell",
+   "ok": true,
+   "detail": "1st=429 2nd=401"
+  },
+  {
+   "cat": "auth",
+   "name": "MAC over '/seats' sent to /book: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "empty X-Kavach-Request-Id: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "signature with invalid hex 'g': 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "auth",
+   "name": "text/plain on authed POST: no 5xx, conserved (lenient CT, record)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "app",
+   "name": "app confirm twice: skipped (no hold id, st=429)",
+   "ok": true,
+   "detail": "{'ok': False, 'status': 'rate_limited'}"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/book seats 3.0 float: 400",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "race",
+   "name": "8 concurrent /book same idem key: no 5xx, conserved",
+   "ok": true,
+   "detail": "sts=[200, 429, 429, 200, 429, 429, 429, 429]"
+  },
+  {
+   "cat": "wl",
+   "name": "/waitlist seats 10 (over total): 400/409 (429 limiter ok), no 5xx",
+   "ok": true,
+   "detail": "first 429 (limiter), retry st=400"
+  },
+  {
+   "cat": "auth",
+   "name": "GET /book?x=1 with valid GET MAC: 405/404",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "ops",
+   "name": "/monitor 5 rapid GETs: all 200",
+   "ok": true,
+   "detail": "sts=[200, 200, 200, 200, 200]"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/webhook valid token malformed JSON: no 5xx",
+   "ok": true,
+   "detail": "st=405"
   }
  ],
  "findings": []

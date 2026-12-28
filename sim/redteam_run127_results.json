@@ -1,0 +1,74 @@
+[
+ [
+  "replay",
+  "exact full replay (same bytes+headers): no double sell",
+  true,
+  "1st=200 2nd=401"
+ ],
+ [
+  "auth",
+  "MAC over '/seats' sent to /book: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "empty X-Kavach-Request-Id: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "signature with invalid hex 'g': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "text/plain on authed POST: no 5xx, conserved (lenient CT, record)",
+  true,
+  "st=200"
+ ],
+ [
+  "app",
+  "app /api/confirm twice: no 5xx",
+  true,
+  "c1=405 c2=405"
+ ],
+ [
+  "fuzz",
+  "/book seats 3.0 float: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "race",
+  "8 concurrent /book same idem key: no 5xx, conserved",
+  true,
+  "sts=[200, 200, 429, 200, 200, 429, 200, 429]"
+ ],
+ [
+  "wl",
+  "/waitlist seats 10 (over total): 400/409, no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "auth",
+  "GET /book?x=1 with valid GET MAC: 405/404",
+  true,
+  "st=405"
+ ],
+ [
+  "ops",
+  "/monitor 5 rapid GETs: all 200",
+  true,
+  "sts=[200, 200, 200, 200, 200]"
+ ],
+ [
+  "app",
+  "app /api/webhook valid token malformed JSON: no 5xx",
+  true,
+  "st=405"
+ ]
+]
