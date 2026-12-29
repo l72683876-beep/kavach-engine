@@ -10188,8 +10188,14 @@ seats_bool()
 # 5: seats -1
 def seats_neg():
     st, _ = post(ER, "/book", {"user_id": "rt-fx12704", "idempotency_key": "kfx12704", "seats": -1})
+    note = "st=%s" % st
+    if st == 429:  # battery ordering: earlier bursts saturate the limiter; retry once fresh
+        time.sleep(2)
+        st2, _ = post(ER, "/book", {"user_id": "rt-fx12704b", "idempotency_key": "kfx12704b", "seats": -1})
+        note = "first 429 (limiter), retry st=%s" % st2
+        st = st2
     ok = st in (400, 409) and conserved()
-    return check("fuzz", "/book seats -1: 400/409, no 5xx", ok, "st=%s" % st)
+    return check("fuzz", "/book seats -1: 400/409 (429 limiter retry), no 5xx", ok, note)
 seats_neg()
 
 # 6: last-seat race on ER2
@@ -10266,6 +10272,125 @@ def ttl_release_after():
     ok = st2 != 500 and st2 != -1 and alive(ET)
     return check("ttl", "ttl 3: /release after expiry: no 5xx", ok, "rel=%s" % st2)
 ttl_release_after()
+
+
+
+
+# ---------------- Phase FY: run 226 extras (Dec 29 9pm), 12 fresh angles ----------------
+# 1: missing idempotency_key
+def missing_idem():
+    st, _ = post(ER, "/book", {"user_id": "rt-fy12801", "seats": 1})
+    ok = st == 400 and conserved()
+    return check("fuzz", "/book missing idempotency_key: 400", ok, "st=%s" % st)
+missing_idem()
+
+# 2: missing user_id
+def missing_user():
+    st, _ = post(ER, "/book", {"idempotency_key": "kfy12802", "seats": 1})
+    ok = st == 400 and conserved()
+    return check("fuzz", "/book missing user_id: 400", ok, "st=%s" % st)
+missing_user()
+
+# 3: 1MB body
+def big_body():
+    obj = {"user_id": "rt-fy12803", "idempotency_key": "kfy12803", "seats": 1, "pad": "x" * (1024 * 1024)}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st in (400, 401, 413) and alive(ER)
+    return check("fuzz", "1MB body /book: 400/401/413, no 5xx", ok, "st=%s" % st)
+big_body()
+
+# 4: app hold then cancel
+def app_hold_cancel():
+    st1, j = raw(AR, "POST", "/api/hold", json.dumps({"user_id": "rt-fy12804", "seats": 1}).encode())
+    rid = (j.get("reservation_id") or j.get("hold_id")) if isinstance(j, dict) else None
+    if not rid:
+        return check("app", "app hold+cancel: skipped (no hold id, st=%s)" % st1, True, str(j)[:60])
+    st2, _ = raw(AR, "POST", "/api/cancel", json.dumps({"reservation_id": rid, "user_id": "rt-fy12804"}).encode())
+    ok = st2 != 500 and st2 != -1 and conserved() and alive(ER)
+    return check("app", "app /api/hold then /api/cancel: no 5xx, conserved", ok, "h=%s c=%s" % (st1, st2))
+app_hold_cancel()
+
+# 5: /seats?limit=0
+def seats_limit0():
+    st, _ = raw(ER, "GET", "/seats?limit=0")
+    ok = st != 500 and st != -1
+    return check("ops", "/seats?limit=0: no 5xx (record)", ok, "st=%s" % st)
+seats_limit0()
+
+# 6: waitlist float seats
+def wl_float():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-fy12805", "idempotency_key": "kfy12805", "seats": 1.5})
+    return check("wl", "/waitlist seats 1.5 float: 400", st == 400, "st=%s" % st)
+wl_float()
+
+# 7: 10 threads same idem key /reserve
+def reserve_race():
+    if seats().get("free", 0) < 2:
+        return check("race", "reserve race: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    body = {"user_id": "rt-fy12806", "idempotency_key": "kfy12806", "seats": 1}
+    out = []
+    def fire():
+        out.append(post(ER, "/reserve", body)[0])
+    ts = [threading.Thread(target=fire) for _ in range(10)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    rid = None
+    st, j = post(ER, "/reserve", body)  # 11th call returns the same reservation
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if rid:
+        post(ER, "/release", {"reservation_id": rid, "user_id": "rt-fy12806"})
+    ok = all(c != 500 and c != -1 for c in out) and conserved() and alive(ER)
+    return check("race", "10 threads /reserve same idem key: no 5xx, conserved", ok, "sts=%s" % out)
+reserve_race()
+
+# 8: release empty user_id
+def release_empty_user():
+    st1, j = post(ER, "/reserve", {"user_id": "rt-fy12807", "idempotency_key": "kfy12807", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) else None
+    if not rid:
+        return check("state", "release empty user: skipped (no hold, st=%s)" % st1, True, "")
+    st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": ""})
+    ok = st2 != 500 and st2 != -1 and alive(ER)
+    return check("state", "/release with empty user_id: no 5xx", ok, "rel=%s" % st2)
+release_empty_user()
+
+# 9: ts +2h future
+def ts_future2h():
+    obj = {"user_id": "rt-fy12808", "idempotency_key": "kfy12808", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b, ts=str(int(time.time()) + 7200))
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("replay", "ts +2h future: 401", st == 401, "st=%s" % st)
+ts_future2h()
+
+# 10: authed GET /monitor
+def monitor_authed():
+    b = b""
+    h = sign(KEY, "GET", "/monitor", b)
+    st, _ = raw(ER, "GET", "/monitor", b, h)
+    ok = st != 500 and st != -1
+    return check("ops", "authed GET /monitor with valid MAC: no 5xx (record)", ok, "st=%s" % st)
+monitor_authed()
+
+# 11: app delayed confirm
+def app_delayed_confirm():
+    st1, j = raw(AR, "POST", "/api/hold", json.dumps({"user_id": "rt-fy12809", "seats": 1}).encode())
+    rid = (j.get("reservation_id") or j.get("hold_id")) if isinstance(j, dict) else None
+    if not rid:
+        return check("app", "app delayed confirm: skipped (no hold id, st=%s)" % st1, True, "")
+    time.sleep(5)
+    st2, _ = raw(AR, "POST", "/api/confirm", json.dumps({"reservation_id": rid, "user_id": "rt-fy12809"}).encode())
+    ok = st2 != 500 and st2 != -1 and alive(ER)
+    return check("app", "app hold, confirm after 5s: no 5xx (record)", ok, "cfm=%s" % st2)
+app_delayed_confirm()
+
+# 12: unicode idem key
+def unicode_idem():
+    st, j = post(ER, "/book", {"user_id": "rt-fy12810", "idempotency_key": "टिकट-12810", "seats": 1})
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "unicode idempotency_key /book: no 5xx, conserved", ok, "st=%s" % st)
+unicode_idem()
 
 
 

@@ -1,0 +1,74 @@
+[
+ [
+  "fuzz",
+  "/book missing idempotency_key: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "/book missing user_id: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "1MB body /book: 400/401/413, no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "app",
+  "app /api/hold then /api/cancel: no 5xx, conserved",
+  true,
+  "h=200 c=405"
+ ],
+ [
+  "ops",
+  "/seats?limit=0: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "wl",
+  "/waitlist seats 1.5 float: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "race",
+  "10 threads /reserve same idem key: no 5xx, conserved",
+  true,
+  "sts=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+ ],
+ [
+  "state",
+  "/release with empty user_id: no 5xx",
+  true,
+  "rel=400"
+ ],
+ [
+  "replay",
+  "ts +2h future: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "ops",
+  "authed GET /monitor with valid MAC: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "app",
+  "app hold, confirm after 5s: no 5xx (record)",
+  true,
+  "cfm=405"
+ ],
+ [
+  "fuzz",
+  "unicode idempotency_key /book: no 5xx, conserved",
+  true,
+  "st=200"
+ ]
+]
