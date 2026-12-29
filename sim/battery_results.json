@@ -334,7 +334,7 @@
    "cat": "race",
    "name": "50 parallel SAME idempotency key: exactly one booking",
    "ok": true,
-   "detail": "confirmed=2 ids=1"
+   "detail": "confirmed=5 ids=1"
   },
   {
    "cat": "race",
@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 429, 429, 429, 200, 429, 200, 429, 200])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+   "detail": "outs=[200, 200, 429, 429, 429, 200, 429, 200, 429, 200]"
   },
   {
    "cat": "wire",
@@ -5770,7 +5770,7 @@
    "cat": "tenant",
    "name": "two valid keys concurrent reserve: both 200, conserved",
    "ok": true,
-   "detail": "[('testkey', 200), ('otherkey', 200)]"
+   "detail": "[('otherkey', 200), ('testkey', 200)]"
   },
   {
    "cat": "auth",
@@ -6130,7 +6130,7 @@
    "cat": "wl",
    "name": "waitlist same idem join twice: no 5xx, idempotent (record)",
    "ok": true,
-   "detail": "st=429,429 same=False"
+   "detail": "st=200,200 same=True"
   },
   {
    "cat": "auth",
@@ -6172,7 +6172,7 @@
    "cat": "wl",
    "name": "4 concurrent wl joins same user: no 5xx",
    "ok": true,
-   "detail": "sts=[429, 429, 200, 200]"
+   "detail": "sts=[429, 200, 200, 200]"
   },
   {
    "cat": "state",
@@ -6232,7 +6232,7 @@
    "cat": "auth",
    "name": "text/plain on authed POST: no 5xx, conserved (lenient CT, record)",
    "ok": true,
-   "detail": "st=429"
+   "detail": "st=200"
   },
   {
    "cat": "app",
@@ -6314,9 +6314,9 @@
   },
   {
    "cat": "ttl",
-   "name": "ttl expired confirm: skipped (no hold, st=200)",
+   "name": "ttl 3: hold expired then /confirm: no 5xx",
    "ok": true,
-   "detail": ""
+   "detail": "cfm=409"
   },
   {
    "cat": "race",
@@ -6347,6 +6347,78 @@
    "name": "app /api/book 3000-char user_id: no 5xx",
    "ok": true,
    "detail": "st=405"
+  },
+  {
+   "cat": "fuzz",
+   "name": "POST /book empty body, valid MAC: no 5xx (record)",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "auth",
+   "name": "Authorization 'Basic testkey': 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/book missing seats field: 400",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/book seats=true: 400",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/book seats -1: 400/409, no 5xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "race",
+   "name": "last-seat race: SKIPPED (free=0 not 1)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "cat": "app",
+   "name": "app /api/book unicode user_id: no 5xx",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/confirm reservation_id integer: no 5xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/reserve seats '2' string: 400",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/webhook empty token: no 5xx",
+   "ok": true,
+   "detail": "st=405"
+  },
+  {
+   "cat": "fuzz",
+   "name": "depth-500 JSON on /book: 400/401/403, no 5xx",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "ttl",
+   "name": "ttl 3: /release after expiry: no 5xx",
+   "ok": true,
+   "detail": "rel=409"
   }
  ],
  "findings": []

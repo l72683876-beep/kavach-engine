@@ -1,0 +1,74 @@
+[
+ [
+  "fuzz",
+  "POST /book empty body, valid MAC: no 5xx (record)",
+  true,
+  "st=400"
+ ],
+ [
+  "auth",
+  "Authorization 'Basic testkey': 401",
+  true,
+  "st=401"
+ ],
+ [
+  "fuzz",
+  "/book missing seats field: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "/book seats=true: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "/book seats -1: 400/409, no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "race",
+  "last-seat race: SKIPPED (free=25 not 1)",
+  true,
+  ""
+ ],
+ [
+  "app",
+  "app /api/book unicode user_id: no 5xx",
+  true,
+  "st=405"
+ ],
+ [
+  "fuzz",
+  "/confirm reservation_id integer: no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "fuzz",
+  "/reserve seats '2' string: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "app",
+  "app /api/webhook empty token: no 5xx",
+  true,
+  "st=405"
+ ],
+ [
+  "fuzz",
+  "depth-500 JSON on /book: 400/401/403, no 5xx",
+  true,
+  "st=400"
+ ],
+ [
+  "ttl",
+  "ttl 3: /release after expiry: no 5xx",
+  true,
+  "rel=409"
+ ]
+]
