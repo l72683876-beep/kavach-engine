@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "MAC key field 'otherkey' + Bearer testkey: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "auth",
+  "MAC over body+'\\n' but sent body w/o newline: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "state",
+  "/reserve same idem key diff seats: no 5xx, conserved (record)",
+  true,
+  "1=200 2=409"
+ ],
+ [
+  "app",
+  "app /api/seats 10 rapid GETs: all 200",
+  true,
+  "sts=[200, 200, 200, 200, 200, 200, 200, 200, 200, 200]"
+ ],
+ [
+  "fuzz",
+  "Hindi-unicode user_id /book: no 5xx, conserved",
+  true,
+  "st=200 rid=False"
+ ],
+ [
+  "auth",
+  "tenant2 reservation, tenant1 /confirm: 403/404",
+  true,
+  "cfm=404"
+ ],
+ [
+  "ttl",
+  "ttl 3: hold expired then /confirm: no 5xx",
+  true,
+  "cfm=409"
+ ],
+ [
+  "race",
+  "5 threads confirm+release same reservation: no 5xx, conserved",
+  true,
+  "sts=[200, 409, 200, 409, 200]"
+ ],
+ [
+  "wl",
+  "DELETE /waitlist: no 5xx (record)",
+  true,
+  "st=405"
+ ],
+ [
+  "auth",
+  "MAC over '/book?x=1' (query signed): accepted, query covered by sig",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "ts with leading zeros: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "app",
+  "app /api/book 3000-char user_id: no 5xx",
+  true,
+  "st=405"
+ ]
+]
