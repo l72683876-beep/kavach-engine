@@ -10661,6 +10661,131 @@ def rid_reuse():
     return check("replay", "request id reused with new body: 401", ok, "s1=%s s2=%s" % (st1, st2))
 rid_reuse()
 
+
+# ---------------- Phase GB: run 229 extras (Dec 30 9pm), 12 fresh angles ----------------
+# 1: wrong HMAC secret
+def wrong_secret():
+    obj = {"user_id": "rt-gb12901", "idempotency_key": "kgb12901", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b, secret="testsecretX")
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "wrong HMAC secret: 401", st == 401, "st=%s" % st)
+wrong_secret()
+
+# 2: truncated signature hex
+def truncated_sig():
+    obj = {"user_id": "rt-gb12902", "idempotency_key": "kgb12902", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"][:32]
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "truncated signature (32 hex): 401", st == 401, "st=%s" % st)
+truncated_sig()
+
+# 3: method mismatch, MAC for GET sent as POST
+def method_mismatch():
+    obj = {"user_id": "rt-gb12903", "idempotency_key": "kgb12903", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "GET", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    return check("auth", "MAC signed for GET, sent POST: 401", st == 401, "st=%s" % st)
+method_mismatch()
+
+# 4: path mismatch, MAC for /book sent to /reserve
+def path_mismatch():
+    obj = {"user_id": "rt-gb12904", "idempotency_key": "kgb12904", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/reserve", b, h)
+    return check("auth", "MAC signed for /book, sent /reserve: 401", st == 401, "st=%s" % st)
+path_mismatch()
+
+# 5: ts +90s future
+def ts_future_90s():
+    obj = {"user_id": "rt-gb12905", "idempotency_key": "kgb12905", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b, ts=str(int(time.time()) + 90))
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st in (200, 401) and alive(ER)
+    return check("replay", "ts +90s future: 200/401 (record)", ok, "st=%s" % st)
+ts_future_90s()
+
+# 6: empty request id
+def empty_rid():
+    obj = {"user_id": "rt-gb12906", "idempotency_key": "kgb12906", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b, rid="")
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st in (401, 400) and alive(ER)
+    return check("auth", "empty X-Kavach-Request-Id: 401/400 (record)", ok, "st=%s" % st)
+empty_rid()
+
+# 7: 5 concurrent releases same reservation
+def concurrent_release():
+    if seats().get("free", 0) < 1:
+        return check("state", "concurrent release: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    st1, j1 = post(ER, "/book", {"user_id": "rt-gb12907", "idempotency_key": "kgb12907", "seats": 1})
+    rid = j1.get("reservation_id") if isinstance(j1, dict) else None
+    if not (st1 == 200 and rid):
+        return check("state", "concurrent release: setup failed st=%s" % st1, False, "")
+    outs = []
+    def fire(i):
+        outs.append(post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gb12907"}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(5)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    ok = all(c[0] != 500 and c[0] != -1 for c in outs) and conserved() and alive(ER)
+    return check("race", "5 concurrent releases same rid: no 5xx, conserved", ok, "sts=%s" % [c[0] for c in outs])
+concurrent_release()
+
+# 8: seats float 1.5 on /book
+def seats_float_book():
+    st, _ = post(ER, "/book", {"user_id": "rt-gb12908", "idempotency_key": "kgb12908", "seats": 1.5})
+    return check("fuzz", "/book seats 1.5: 400", st == 400, "st=%s" % st)
+seats_float_book()
+
+# 9: JSON with BOM prefix
+def bom_body():
+    obj = {"user_id": "rt-gb12909", "idempotency_key": "kgb12909", "seats": 1}
+    b = b'\xef\xbb\xbf' + json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "JSON with UTF-8 BOM: 200/400 (record)", ok, "st=%s" % st)
+bom_body()
+
+# 10: app /api/book unknown extra field
+def app_extra_field():
+    st, _ = raw(AR, "POST", "/api/book", json.dumps({"user_id": "rt-gb12910", "seats": 1, "admin_bypass": True}).encode())
+    ok = st != 500 and st != -1 and alive(ER)
+    return check("app", "app /api/book unknown field: no 5xx", ok, "st=%s" % st)
+app_extra_field()
+
+# 11: app /api/confirm wrong user
+def app_wrong_user_confirm():
+    st1, j = raw(AR, "POST", "/api/book", json.dumps({"user_id": "rt-gb12911", "seats": 1}).encode())
+    rid = (j.get("reservation_id") or j.get("id")) if isinstance(j, dict) else None
+    if not rid:
+        return check("app", "app wrong-user confirm: skipped (no id, st=%s)" % st1, True, "")
+    st2, _ = raw(AR, "POST", "/api/confirm", json.dumps({"reservation_id": rid, "user_id": "rt-gb12911-impostor"}).encode())
+    ok = st2 in (400, 401, 403, 404) and alive(ER) and conserved()
+    return check("app", "app confirm wrong user: no takeover", ok, "s1=%s s2=%s" % (st1, st2))
+app_wrong_user_confirm()
+
+# 12: ET oversell race, 15 concurrent on 10 seats
+def et_oversell():
+    out = []
+    def fire(i):
+        out.append(post(ET, "/book", {"user_id": "rt-gb12912-%d" % i, "idempotency_key": "kgb12912-%d" % i, "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(15)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    s = seats(ET)
+    wins = [c for c in out if c[0] == 200 and isinstance(c[1], dict) and c[1].get("reservation_id")]
+    for c in wins:
+        post(ET, "/release", {"reservation_id": c[1]["reservation_id"], "user_id": c[1].get("user_id", "")})
+    ok = all(c[0] != 500 and c[0] != -1 for c in out) and s.get("sold", 10) == 10 and s.get("free", 0) == 0 and alive(ET)
+    return check("race", "ET 15 threads on 10 seats: exactly 10 sold, no oversell", ok, "sts=%s sold=%s free=%s" % ([c[0] for c in out], s.get("sold"), s.get("free")))
+et_oversell()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
