@@ -1,0 +1,74 @@
+[
+ [
+  "auth",
+  "scheme 'bearer' lowercase: 200/401 (record)",
+  true,
+  "st=401"
+ ],
+ [
+  "fuzz",
+  "/book seats 0: 400",
+  true,
+  "st=400"
+ ],
+ [
+  "state",
+  "2 concurrent holds same user: no 5xx, conserved",
+  true,
+  "sts=[200, 200]"
+ ],
+ [
+  "app",
+  "app rebook: skipped (no id, st=405)",
+  true,
+  "{'raw': '<!doctype html>\\n<html lang=en>\\n<title>405 Method "
+ ],
+ [
+  "wl",
+  "wl join 2 then /book 2: no 5xx, conserved",
+  true,
+  "wl=409 b=200"
+ ],
+ [
+  "fuzz",
+  "idempotency_key with spaces: 200/400 (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "race",
+  "5 threads /book diff idem same user: no 5xx, conserved",
+  true,
+  "sts=[200, 200, 200, 200, 200]"
+ ],
+ [
+  "replay",
+  "ts aged -10 min: 401",
+  true,
+  "st=401"
+ ],
+ [
+  "state",
+  "reserve-release-reserve again: no 5xx, conserved",
+  true,
+  "r=200 rel=200 r2=200"
+ ],
+ [
+  "app",
+  "app /api/seats?limit=0: no 5xx (record)",
+  true,
+  "st=200"
+ ],
+ [
+  "auth",
+  "Bearer double space: 200/401 (record)",
+  true,
+  "st=401"
+ ],
+ [
+  "ops",
+  "GET /hold: 404/405 (record)",
+  true,
+  "st=404"
+ ]
+]

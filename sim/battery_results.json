@@ -1700,9 +1700,9 @@
   },
   {
    "cat": "abuse",
-   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429])",
+   "name": "10 parallel waitlist joins, same user, 10 different keys: no 5xx, conserved (outs=[200, 200, 200, 429, 200, 429, 200, 429, 429, 429])",
    "ok": true,
-   "detail": "outs=[200, 200, 200, 200, 200, 429, 429, 429, 429, 429]"
+   "detail": "outs=[200, 200, 200, 429, 200, 429, 200, 429, 429, 429]"
   },
   {
    "cat": "wire",
@@ -3484,7 +3484,7 @@
    "cat": "wire",
    "name": "Transfer-Encoding: gzip on POST: no 5xx, no hang, alive",
    "ok": true,
-   "detail": "status=501 {'raw': 'Unsupported transfer encoding'}"
+   "detail": "status=501 [Errno 104] Connection reset by peer retry1=501 "
   },
   {
    "cat": "state",
@@ -5338,7 +5338,7 @@
    "cat": "wire",
    "name": "HTTP/1.0 no Host header: no 5xx, sane response",
    "ok": true,
-   "detail": "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Tue, "
+   "detail": "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nDate: Wed, "
   },
   {
    "cat": "auth",
@@ -6124,13 +6124,13 @@
    "cat": "race",
    "name": "mixed reserve/release race: skipped (no hold)",
    "ok": true,
-   "detail": "st=429"
+   "detail": "st=200"
   },
   {
    "cat": "wl",
    "name": "waitlist same idem join twice: no 5xx, idempotent (record)",
    "ok": true,
-   "detail": "st=200,429 same=False"
+   "detail": "st=200,200 same=True"
   },
   {
    "cat": "auth",
@@ -6172,19 +6172,19 @@
    "cat": "wl",
    "name": "4 concurrent wl joins same user: no 5xx",
    "ok": true,
-   "detail": "sts=[429, 429, 200, 200]"
+   "detail": "sts=[429, 200, 200, 200]"
   },
   {
    "cat": "state",
    "name": "release twice: skipped (no hold)",
    "ok": true,
-   "detail": "st=429"
+   "detail": "st=200"
   },
   {
    "cat": "state",
    "name": "confirm after release: skipped (no hold)",
    "ok": true,
-   "detail": "st=200"
+   "detail": "st=429"
   },
   {
    "cat": "app",
@@ -6250,7 +6250,7 @@
    "cat": "race",
    "name": "8 concurrent /book same idem key: no 5xx, conserved",
    "ok": true,
-   "detail": "sts=[429, 200, 429, 429, 429, 429, 429, 429]"
+   "detail": "sts=[200, 429, 429, 429, 429, 429, 429, 200]"
   },
   {
    "cat": "wl",
@@ -6491,6 +6491,78 @@
    "name": "unicode idempotency_key /book: no 5xx, conserved",
    "ok": true,
    "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "scheme 'bearer' lowercase: 200/401 (record)",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "fuzz",
+   "name": "/book seats 0: 400",
+   "ok": true,
+   "detail": "st=400"
+  },
+  {
+   "cat": "state",
+   "name": "two holds: SKIPPED, engine short",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "app",
+   "name": "app rebook: skipped (no id, st=405)",
+   "ok": true,
+   "detail": "{'raw': '<!doctype html>\\n<html lang=en>\\n<title>405 Method "
+  },
+  {
+   "cat": "wl",
+   "name": "wl+book: SKIPPED, engine short",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "fuzz",
+   "name": "idempotency_key with spaces: 200/400 (record)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "race",
+   "name": "multi-idem race: SKIPPED, engine short",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "replay",
+   "name": "ts aged -10 min: 401",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "state",
+   "name": "rere-reserve: SKIPPED, engine short",
+   "ok": true,
+   "detail": "free=0"
+  },
+  {
+   "cat": "app",
+   "name": "app /api/seats?limit=0: no 5xx (record)",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "cat": "auth",
+   "name": "Bearer double space: 200/401 (record)",
+   "ok": true,
+   "detail": "st=401"
+  },
+  {
+   "cat": "ops",
+   "name": "GET /hold: 404/405 (record)",
+   "ok": true,
+   "detail": "st=404"
   }
  ],
  "findings": []
