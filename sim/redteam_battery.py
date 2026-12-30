@@ -10529,6 +10529,138 @@ get_hold()
 
 
 
+
+# ---------------- Phase GA: run 228 extras (Dec 30 3pm), 12 fresh angles ----------------
+# 1: cross-tenant release
+def cross_tenant_release():
+    if seats().get("free", 0) < 1:
+        return check("state", "cross-tenant: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    st1, j1 = post(ER, "/book", {"user_id": "rt-ga12901", "idempotency_key": "kga12901", "seats": 1})
+    rid = j1.get("reservation_id") if isinstance(j1, dict) else None
+    if not (st1 == 200 and rid):
+        return check("state", "cross-tenant: setup book failed st=%s" % st1, False, "")
+    st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-ga12901"}, key=KEY2)
+    ok = st2 in (401, 403, 404) and alive(ER)
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-ga12901"})
+    return check("auth", "tenant2 key cannot release tenant1 reservation: no takeover", ok, "st=%s" % st2)
+cross_tenant_release()
+
+# 2: content-type charset variant
+def ct_charset():
+    obj = {"user_id": "rt-ga12902", "idempotency_key": "kga12902", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b)
+    h["Content-Type"] = "application/JSON; charset=UTF-8"
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st in (200, 415) and alive(ER)
+    return check("fuzz", "Content-Type charset/upper: 200/415 (record)", ok, "st=%s" % st)
+ct_charset()
+
+# 3: duplicate JSON keys
+def dup_keys():
+    b = b'{"user_id":"rt-ga12903","idempotency_key":"kga12903","seats":1,"seats":99}'
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st != 500 and st != -1 and conserved() and alive(ER)
+    return check("fuzz", "duplicate JSON keys: no 5xx, conserved", ok, "st=%s" % st)
+dup_keys()
+
+# 4: seats string "1"
+def seats_string():
+    b = b'{"user_id":"rt-ga12904","idempotency_key":"kga12904","seats":"1"}'
+    h = sign(KEY, "POST", "/book", b)
+    st, _ = raw(ER, "POST", "/book", b, h)
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "seats as string '1': 200/400 (record)", ok, "st=%s" % st)
+seats_string()
+
+# 5: seats 99999
+def seats_99999():
+    st, _ = post(ER, "/book", {"user_id": "rt-ga12905", "idempotency_key": "kga12905", "seats": 99999})
+    ok = st in (400, 409, 429) and conserved() and alive(ER)
+    return check("fuzz", "seats 99999: 400/409/429, conserved", ok, "st=%s" % st)
+seats_99999()
+
+# 6: idempotency integrity, same key different seats
+def idem_integrity():
+    st1, j1 = post(ER, "/book", {"user_id": "rt-ga12906", "idempotency_key": "kga12906", "seats": 1})
+    r1 = j1.get("reservation_id") if isinstance(j1, dict) else None
+    st2, j2 = post(ER, "/book", {"user_id": "rt-ga12906", "idempotency_key": "kga12906", "seats": 4})
+    r2 = j2.get("reservation_id") if isinstance(j2, dict) else None
+    if st1 == 200 and r1:
+        post(ER, "/release", {"reservation_id": r1, "user_id": "rt-ga12906"})
+    if st2 == 200 and r2 and r2 != r1:
+        post(ER, "/release", {"reservation_id": r2, "user_id": "rt-ga12906"})
+    ok = (st2 in (200, 409, 400)) and (r2 == r1 or st2 != 200) and conserved() and alive(ER)
+    return check("replay", "same idem key, different seats: no second reservation", ok, "r1=%s r2=%s s2=%s" % (r1, r2, st2))
+idem_integrity()
+
+# 7: app /api/book missing seats
+def app_missing_seats():
+    st, _ = raw(AR, "POST", "/api/book", json.dumps({"user_id": "rt-ga12907"}).encode())
+    ok = st != 500 and st != -1 and alive(ER)
+    return check("app", "app /api/book missing seats: no 5xx", ok, "st=%s" % st)
+app_missing_seats()
+
+# 8: app HEAD /api/seats
+def app_head():
+    st, _ = raw(AR, "HEAD", "/api/seats")
+    ok = st != 500 and st != -1
+    return check("app", "app HEAD /api/seats: no 5xx (record)", ok, "st=%s" % st)
+app_head()
+
+# 9: waitlist seats 0
+def wl_zero():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-ga12908", "idempotency_key": "kga12908", "seats": 0})
+    return check("wl", "/waitlist seats 0: 400", st == 400, "st=%s" % st)
+wl_zero()
+
+# 10: exact replay, same body+ts+rid twice
+def exact_replay():
+    obj = {"user_id": "rt-ga12909", "idempotency_key": "kga12909", "seats": 1}
+    b = json.dumps(obj).encode()
+    h = sign(KEY, "POST", "/book", b, rid="gapl-replay-0001")
+    st1, j1 = raw(ER, "POST", "/book", b, h)
+    st2, _ = raw(ER, "POST", "/book", b, h)
+    r1 = j1.get("reservation_id") if isinstance(j1, dict) and st1 == 200 else None
+    if r1:
+        post(ER, "/release", {"reservation_id": r1, "user_id": "rt-ga12909"})
+    ok = st2 in (401, 409, 403, 200) and st2 != 500 and conserved() and alive(ER)
+    return check("replay", "exact replay twice: second not a second sell", ok, "s1=%s s2=%s" % (st1, st2))
+exact_replay()
+
+# 11: ER2 same-idem 8-thread race
+def er2_same_idem_race():
+    if seats(ER2).get("free", 0) < 1:
+        return check("race", "ER2 same-idem race: SKIPPED, engine short", True, "free=%s" % seats(ER2).get("free", 0))
+    out = []
+    def fire(i):
+        out.append(post(ER2, "/book", {"user_id": "rt-ga12910", "idempotency_key": "kga12910", "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(8)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    rids = {c[1].get("reservation_id") for c in out if c[0] == 200 and isinstance(c[1], dict)}
+    if rids:
+        post(ER2, "/release", {"reservation_id": list(rids)[0], "user_id": "rt-ga12910"})
+    ok = all(c[0] != 500 and c[0] != -1 for c in out) and len(rids) <= 1 and alive(ER2)
+    return check("race", "ER2 8 threads same idem: max 1 reservation, no 5xx", ok, "sts=%s rids=%d" % ([c[0] for c in out], len(rids)))
+er2_same_idem_race()
+
+# 12: reused request id, new body
+def rid_reuse():
+    obj1 = {"user_id": "rt-ga12911", "idempotency_key": "kga12911a", "seats": 1}
+    b1 = json.dumps(obj1).encode()
+    h1 = sign(KEY, "POST", "/book", b1, rid="gapl-ridreuse-0001")
+    st1, _ = raw(ER, "POST", "/book", b1, h1)
+    obj2 = {"user_id": "rt-ga12911b", "idempotency_key": "kga12911b", "seats": 1}
+    b2 = json.dumps(obj2).encode()
+    h2 = dict(h1)
+    mac = hmac.new(SECRET.encode(), (h1["X-Kavach-Timestamp"] + "\n" + "gapl-ridreuse-0001" + "\nPOST\n/book\n" + KEY + "\n").encode() + b2, hashlib.sha256)
+    h2["X-Kavach-Signature"] = mac.hexdigest()
+    st2, _ = raw(ER, "POST", "/book", b2, h2)
+    ok = st2 == 401 and alive(ER) and conserved()
+    return check("replay", "request id reused with new body: 401", ok, "s1=%s s2=%s" % (st1, st2))
+rid_reuse()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
