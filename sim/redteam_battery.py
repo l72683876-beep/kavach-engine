@@ -10786,6 +10786,121 @@ def et_oversell():
     return check("race", "ET 15 threads on 10 seats: exactly 10 sold, no oversell", ok, "sts=%s sold=%s free=%s" % ([c[0] for c in out], s.get("sold"), s.get("free")))
 et_oversell()
 
+
+# ---------------- Phase GC: run 230 extras (Dec 31 9am), 12 fresh angles ----------------
+# 1: empty user_id
+def empty_user():
+    st, _ = post(ER, "/book", {"user_id": "", "idempotency_key": "kgc12901", "seats": 1})
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "empty user_id: 200/400 (record)", ok, "st=%s" % st)
+empty_user()
+
+# 2: missing idempotency_key only
+def missing_idem_only():
+    st, _ = post(ER, "/book", {"user_id": "rt-gc12902", "seats": 1})
+    return check("fuzz", "/book missing idempotency_key: 400", st == 400, "st=%s" % st)
+missing_idem_only()
+
+# 3: seats -1 on /reserve
+def seats_neg_reserve():
+    st, _ = post(ER, "/reserve", {"user_id": "rt-gc12903", "idempotency_key": "kgc12903", "seats": -1})
+    return check("fuzz", "/reserve seats -1: 400", st == 400, "st=%s" % st)
+seats_neg_reserve()
+
+# 4: control chars in user_id
+def ctrl_user():
+    st, _ = post(ER, "/book", {"user_id": "rt-gc\x00129\n04", "idempotency_key": "kgc12904", "seats": 1})
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "user_id with control chars: no 5xx (record)", ok, "st=%s" % st)
+ctrl_user()
+
+# 5: 10k-char idempotency_key
+def huge_idem():
+    st, _ = post(ER, "/book", {"user_id": "rt-gc12905", "idempotency_key": "k" * 10000, "seats": 1})
+    ok = st in (200, 400, 413) and conserved() and alive(ER)
+    return check("fuzz", "10k-char idempotency_key: no 5xx (record)", ok, "st=%s" % st)
+huge_idem()
+
+# 6: app /api/seats?limit=abc
+def app_limit_abc():
+    st, _ = raw(AR, "GET", "/api/seats?limit=abc")
+    ok = st != 500 and st != -1
+    return check("app", "app /api/seats?limit=abc: no 5xx", ok, "st=%s" % st)
+app_limit_abc()
+
+# 7: app /api/cancel nonexistent reservation
+def app_cancel_missing():
+    st, _ = raw(AR, "POST", "/api/cancel", json.dumps({"reservation_id": "nonexistent-rgc-0001", "user_id": "rt-gc12906"}).encode())
+    ok = st in (400, 404, 403, 405) and alive(ER)
+    return check("app", "app cancel nonexistent rid: 400/404/405 (record: POST /api/cancel not exposed)", ok, "st=%s" % st)
+app_cancel_missing()
+
+# 8: app /api/book seats 99
+def app_seats99():
+    st, _ = raw(AR, "POST", "/api/book", json.dumps({"user_id": "rt-gc12907", "seats": 99}).encode())
+    ok = st != 500 and st != -1 and alive(ER) and conserved()
+    return check("app", "app /api/book seats 99: no 5xx, conserved", ok, "st=%s" % st)
+app_seats99()
+
+# 9: waitlist duplicate join same user
+def wl_dup_join():
+    st1, _ = post(ER, "/waitlist", {"user_id": "rt-gc12908", "idempotency_key": "kgc12908", "seats": 1})
+    st2, _ = post(ER, "/waitlist", {"user_id": "rt-gc12908", "idempotency_key": "kgc12908b", "seats": 1})
+    ok = st2 in (200, 409) and st2 != 500 and conserved() and alive(ER)
+    return check("wl", "waitlist same user joins twice: idempotent/409 (record)", ok, "s1=%s s2=%s" % (st1, st2))
+wl_dup_join()
+
+# 10: idem replay flood 120x
+def idem_flood():
+    obj = {"user_id": "rt-gc12909", "idempotency_key": "kgc12909", "seats": 1}
+    sts = []
+    for i in range(120):
+        st, j = post(ER, "/book", obj)
+        sts.append(st)
+        rid = j.get("reservation_id") if isinstance(j, dict) else None
+        if st == 200 and rid and i == 0:
+            post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gc12909"})
+    ok = all(s != 500 and s != -1 for s in sts) and conserved() and alive(ER)
+    lim = sum(1 for s in sts if s == 429)
+    return check("replay", "same idem replay 120x: no 5xx, conserved, 429s=%d (record)", ok, "sts=%s" % sts[:5])
+idem_flood()
+
+# 11: mixed reserve/release race 10 threads
+def mixed_race():
+    if seats().get("free", 0) < 2:
+        return check("race", "mixed race: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    out = []
+    def fire(i):
+        if i % 2 == 0:
+            out.append(("r",) + post(ER, "/reserve", {"user_id": "rt-gc12910-%d" % i, "idempotency_key": "kgc12910-%d" % i, "seats": 1}))
+        else:
+            out.append(("b",) + post(ER, "/book", {"user_id": "rt-gc12910-%d" % i, "idempotency_key": "kgc12910-%d" % i, "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(10)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    for kind, st, j in out:
+        rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+        if rid:
+            post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gc12910" if kind == "r" else ""})
+            post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gc12910-x"})
+    ok = all(o[1] != 500 and o[1] != -1 for o in out) and conserved() and alive(ER)
+    return check("race", "10-thread mixed reserve+book then cleanup releases: no 5xx, conserved", ok, "sts=%s" % [o[1] for o in out])
+mixed_race()
+
+# 12: ET TTL expiry then new user books freed seat
+def et_ttl_rebook():
+    st1, j1 = post(ET, "/reserve", {"user_id": "rt-gc12911", "idempotency_key": "kgc12911", "seats": 2})
+    before = seats(ET)
+    time.sleep(4.5)
+    st2, j2 = post(ET, "/book", {"user_id": "rt-gc12911b", "idempotency_key": "kgc12911b", "seats": 2})
+    after = seats(ET)
+    freed = before.get("free", 10) + 2 - after.get("free", 0)
+    rid2 = j2.get("reservation_id") if isinstance(j2, dict) and st2 == 200 else None
+    if rid2:
+        post(ET, "/release", {"reservation_id": rid2, "user_id": "rt-gc12911b"})
+    ok = st2 == 200 and freed == 2 and alive(ET)
+    return check("ttl", "ET ttl 3s expiry returns 2 seats, new user books them", ok, "s1=%s s2=%s freed=%s" % (st1, st2, freed))
+et_ttl_rebook()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
