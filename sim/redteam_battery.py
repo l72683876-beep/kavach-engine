@@ -10901,6 +10901,145 @@ def et_ttl_rebook():
     return check("ttl", "ET ttl 3s expiry returns 2 seats, new user books them", ok, "s1=%s s2=%s freed=%s" % (st1, st2, freed))
 et_ttl_rebook()
 
+
+# ---------------- Phase GD: run 231 extras (Dec 31 3pm), 12 fresh angles ----------------
+# 1: uppercase-hex signature
+def sig_upper_hex():
+    body = {"user_id": "rt-gd12901", "idempotency_key": "kgd12901", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000))
+    nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig.upper(), "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "uppercase-hex signature: 401", st == 401, "st=%s" % st)
+sig_upper_hex()
+
+# 2: leading newline in sent body vs signed payload
+def body_ws():
+    body = {"user_id": "rt-gd12902", "idempotency_key": "kgd12902", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000))
+    nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", "\n" .encode() + payload, headers=h)
+    ok = st in (400, 401) and alive(ER) and conserved()
+    return check("auth", "leading-newline body vs signed payload: 401/400", ok, "st=%s" % st)
+body_ws()
+
+# 3: sign once, send reordered JSON keys
+def reorder_keys():
+    signed = {"user_id": "rt-gd12903", "idempotency_key": "kgd12903", "seats": 1}
+    payload = json.dumps(signed, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000))
+    nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    shuffled = b'{"seats":1,"idempotency_key":"kgd12903","user_id":"rt-gd12903"}'
+    st, _ = raw(ER, "POST", "/reserve", shuffled, headers=h)
+    ok = st in (400, 401) and alive(ER) and conserved()
+    return check("auth", "reordered JSON keys vs signed payload: 401/400", ok, "st=%s" % st)
+reorder_keys()
+
+# 4: confirm already-confirmed reservation
+def confirm_twice():
+    st1, j1 = post(ER, "/reserve", {"user_id": "rt-gd12904", "idempotency_key": "kgd12904", "seats": 1})
+    rid = j1.get("reservation_id") if isinstance(j1, dict) else None
+    if not rid:
+        return check("state", "confirm twice: SKIPPED, no hold", True, "st1=%s" % st1)
+    st2, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-gd12904"})
+    st3, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-gd12904"})
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gd12904"})
+    ok = st3 in (200, 409) and conserved() and alive(ER)
+    return check("state", "confirm already-confirmed: idempotent/409 (record)", ok, "s2=%s s3=%s" % (st2, st3))
+confirm_twice()
+
+# 5: release already-released reservation
+def release_twice():
+    st1, j1 = post(ER, "/reserve", {"user_id": "rt-gd12905", "idempotency_key": "kgd12905", "seats": 1})
+    rid = j1.get("reservation_id") if isinstance(j1, dict) else None
+    if not rid:
+        return check("state", "release twice: SKIPPED, no hold", True, "st1=%s" % st1)
+    st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gd12905"})
+    st3, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gd12905"})
+    ok = st3 in (200, 404, 409) and conserved() and alive(ER)
+    return check("state", "release already-released: idempotent/404 (record)", ok, "s2=%s s3=%s" % (st2, st3))
+release_twice()
+
+# 6: seats as list
+def seats_list():
+    st, _ = post(ER, "/book", {"user_id": "rt-gd12906", "idempotency_key": "kgd12906", "seats": ["1"]})
+    return check("fuzz", "seats as list: 400", st == 400, "st=%s" % st)
+seats_list()
+
+# 7: seats null
+def seats_null():
+    st, _ = post(ER, "/book", {"user_id": "rt-gd12907", "idempotency_key": "kgd12907", "seats": None})
+    return check("fuzz", "seats null: 400", st == 400, "st=%s" % st)
+seats_null()
+
+# 8: numeric user_id
+def numeric_user():
+    st, _ = post(ER, "/book", {"user_id": 42, "idempotency_key": "kgd12908", "seats": 1})
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "numeric user_id: 200/400 (record)", ok, "st=%s" % st)
+numeric_user()
+
+# 9: app webhook with wrong token
+def app_webhook_bad_token():
+    st, _ = raw(AR, "POST", "/api/kavach-webhook", json.dumps({"event": "hold.expired", "reservation_id": "fake-gd-1"}).encode(),
+                headers={"X-Kavach-Webhook-Token": "wrongtoken", "Content-Type": "application/json"})
+    ok = st in (401, 403, 400) and alive(ER)
+    return check("app", "app webhook wrong token: 401/403", ok, "st=%s" % st)
+app_webhook_bad_token()
+
+# 10: app webhook missing token header entirely
+def app_webhook_no_token():
+    st, _ = raw(AR, "POST", "/api/kavach-webhook", json.dumps({"event": "hold.expired", "reservation_id": "fake-gd-2"}).encode(),
+                headers={"Content-Type": "application/json"})
+    ok = st in (401, 403, 400) and alive(ER)
+    return check("app", "app webhook missing token header: 401/403", ok, "st=%s" % st)
+app_webhook_no_token()
+
+# 11: ER 12-thread same-user holds (capacity check, then cleanup)
+def same_user_multi():
+    if seats().get("free", 0) < 3:
+        return check("race", "same-user multi-hold: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    outs = []
+    def fire(i):
+        outs.append(post(ER, "/reserve", {"user_id": "rt-gd12909", "idempotency_key": "kgd12909-%d" % i, "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(12)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    oks = sum(1 for st, j in outs if st == 200)
+    for st, j in outs:
+        rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+        if rid:
+            post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gd12909"})
+    ok = all(st != 500 and st != -1 for st, j in outs) and conserved() and alive(ER)
+    return check("race", "12 threads same-user 1-seat holds: no 5xx, conserved (record)", ok, "granted=%d" % oks)
+same_user_multi()
+
+# 12: same user books twice with different idem keys
+def user_book_twice():
+    st1, j1 = post(ER, "/book", {"user_id": "rt-gd12910", "idempotency_key": "kgd12910a", "seats": 1})
+    st2, j2 = post(ER, "/book", {"user_id": "rt-gd12910", "idempotency_key": "kgd12910b", "seats": 1})
+    rid = j2.get("reservation_id") if isinstance(j2, dict) and st2 == 200 else None
+    if rid:
+        post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gd12910"})
+    rid1 = j1.get("reservation_id") if isinstance(j1, dict) and st1 == 200 else None
+    if rid1:
+        post(ER, "/release", {"reservation_id": rid1, "user_id": "rt-gd12910"})
+    ok = st2 in (200, 409) and st2 != 500 and conserved() and alive(ER)
+    return check("state", "same user second book, different idem: allowed/409 (record)", ok, "s1=%s s2=%s" % (st1, st2))
+user_book_twice()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
