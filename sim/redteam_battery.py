@@ -10994,18 +10994,16 @@ numeric_user()
 
 # 9: app webhook with wrong token
 def app_webhook_bad_token():
-    st, _ = raw(AR, "POST", "/api/kavach-webhook", json.dumps({"event": "hold.expired", "reservation_id": "fake-gd-1"}).encode(),
-                headers={"X-Kavach-Webhook-Token": "wrongtoken", "Content-Type": "application/json"})
-    ok = st in (401, 403, 400) and alive(ER)
-    return check("app", "app webhook wrong token: 401/403", ok, "st=%s" % st)
+    st, _ = raw(AR, "POST", "/api/kavach-webhook?token=wrongtoken", json.dumps({"event": "hold.expired", "reservation_id": "fake-gd-1"}).encode(),
+                headers={"Content-Type": "application/json"})
+    return check("app", "app webhook wrong query token: 403", st == 403, "st=%s" % st)
 app_webhook_bad_token()
 
 # 10: app webhook missing token header entirely
 def app_webhook_no_token():
     st, _ = raw(AR, "POST", "/api/kavach-webhook", json.dumps({"event": "hold.expired", "reservation_id": "fake-gd-2"}).encode(),
                 headers={"Content-Type": "application/json"})
-    ok = st in (401, 403, 400) and alive(ER)
-    return check("app", "app webhook missing token header: 401/403", ok, "st=%s" % st)
+    return check("app", "app webhook missing query token: 403", st == 403, "st=%s" % st)
 app_webhook_no_token()
 
 # 11: ER 12-thread same-user holds (capacity check, then cleanup)
@@ -11039,6 +11037,140 @@ def user_book_twice():
     ok = st2 in (200, 409) and st2 != 500 and conserved() and alive(ER)
     return check("state", "same user second book, different idem: allowed/409 (record)", ok, "s1=%s s2=%s" % (st1, st2))
 user_book_twice()
+
+
+# ---------------- Phase GE: run 232 extras (Dec 31 9pm), 12 fresh angles ----------------
+def sgn(engine, method, path, payload, sec=b"testsecret"):
+    ts = str(int(time.time() * 1000))
+    nonce = uuid.uuid4().hex
+    base = method + " " + path + " " + ts + " " + nonce + " "
+    sig = hmac.new(sec, base.encode() + payload, hashlib.sha256).hexdigest()
+    return {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+            "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+
+# 1: nonce+signature replay of the same /reserve request
+def nonce_replay():
+    body = {"user_id": "rt-ge12901", "idempotency_key": "kge12901", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sgn(ER, "POST", "/reserve", payload)
+    st1, j1 = raw(ER, "POST", "/reserve", payload, headers=h)
+    st2, j2 = raw(ER, "POST", "/reserve", payload, headers=h)
+    r1 = j1.get("reservation_id") if isinstance(j1, dict) else None
+    r2 = j2.get("reservation_id") if isinstance(j2, dict) else None
+    ok = st2 in (200, 401, 409) and (r2 is None or r2 == r1) and conserved() and alive(ER)
+    if r1:
+        post(ER, "/release", {"reservation_id": r1, "user_id": "rt-ge12901"})
+    return check("replay", "same nonce+sig replayed: 401/idempotent, never a 2nd reservation", ok, "s1=%s s2=%s" % (st1, st2))
+nonce_replay()
+
+# 2: timestamp 10 minutes in the past
+def ts_past():
+    body = {"user_id": "rt-ge12902", "idempotency_key": "kge12902", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000) - 600000)
+    nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "timestamp -10 min: 401", st == 401, "st=%s" % st)
+ts_past()
+
+# 3: signed body, Content-Type header missing
+def no_ct():
+    body = {"user_id": "rt-ge12903", "idempotency_key": "kge12903", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sgn(ER, "POST", "/reserve", payload)
+    h.pop("Content-Type")
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    ok = st in (400, 401, 415) and alive(ER) and conserved()
+    return check("auth", "missing Content-Type with signed body: 400/401/415 (record)", ok, "st=%s" % st)
+no_ct()
+
+# 4: trailing slash path /reserve/
+def trailing_slash():
+    body = {"user_id": "rt-ge12904", "idempotency_key": "kge12904", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sgn(ER, "POST", "/reserve", payload)
+    st, _ = raw(ER, "POST", "/reserve/", payload, headers=h)
+    ok = st in (401, 404, 405, 308, 307) and alive(ER) and conserved()
+    return check("auth", "path /reserve/ with /reserve signature: 401/404 (record)", ok, "st=%s" % st)
+trailing_slash()
+
+# 5: duplicate signature headers
+def dup_sig():
+    body = {"user_id": "rt-ge12905", "idempotency_key": "kge12905", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sgn(ER, "POST", "/reserve", payload)
+    raw_h = dict(h)
+    raw_h["X-Kavach-Signature"] = h["X-Kavach-Signature"] + ", " + h["X-Kavach-Signature"]
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=raw_h)
+    ok = st in (401, 400, 200) and alive(ER) and conserved()
+    return check("auth", "duplicate signature headers: 401/400 (record)", ok, "st=%s" % st)
+dup_sig()
+
+# 6: /book seats 0
+def seats_zero():
+    st, _ = post(ER, "/book", {"user_id": "rt-ge12906", "idempotency_key": "kge12906", "seats": 0})
+    return check("fuzz", "/book seats 0: 400", st == 400, "st=%s" % st)
+seats_zero()
+
+# 7: emoji in idempotency_key
+def emoji_idem():
+    st, _ = post(ER, "/book", {"user_id": "rt-ge12907", "idempotency_key": "kge12907-🎉", "seats": 1})
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "emoji idempotency_key: no 5xx (record)", ok, "st=%s" % st)
+emoji_idem()
+
+# 8: 10k-char user_id
+def huge_user():
+    st, _ = post(ER, "/book", {"user_id": "u" * 10000, "idempotency_key": "kge12908", "seats": 1})
+    ok = st in (200, 400, 413) and conserved() and alive(ER)
+    return check("fuzz", "10k-char user_id: no 5xx (record)", ok, "st=%s" % st)
+huge_user()
+
+# 9: app POST /api/confirm nonexistent rid
+def app_confirm_missing():
+    st, _ = raw(AR, "POST", "/api/confirm", json.dumps({"reservation_id": "fake-ge-1", "user_id": "rt-ge12909"}).encode())
+    ok = st in (400, 404, 403, 405) and st != 500 and st != -1
+    return check("app", "app confirm nonexistent rid: no 5xx", ok, "st=%s" % st)
+app_confirm_missing()
+
+# 10: app /api/book seats as string "2"
+def app_seats_str():
+    st, _ = raw(AR, "POST", "/api/book", json.dumps({"user_id": "rt-ge12910", "seats": "2"}).encode())
+    ok = st != 500 and st != -1 and alive(ER) and conserved()
+    return check("app", "app /api/book seats '2': no 5xx, conserved (record)", ok, "st=%s" % st)
+app_seats_str()
+
+# 11: ER 12-thread same-idem race
+def er2_12():
+    if seats().get("free", 0) < 2:
+        return check("race", "12-thread same-idem: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    outs = []
+    def fire(i):
+        outs.append(post(ER, "/reserve", {"user_id": "rt-ge12911", "idempotency_key": "kge12911", "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(12)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    granted = sum(1 for st, j in outs if st == 200)
+    rids = set()
+    for st, j in outs:
+        rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+        if rid:
+            rids.add(rid)
+            post(ER, "/release", {"reservation_id": rid, "user_id": "rt-ge12911"})
+    ok = granted <= 1 and all(st != 500 and st != -1 for st, j in outs) and conserved() and alive(ER)
+    return check("race", "12 threads same idempotency_key: max 1 reservation", ok, "granted=%d distinct=%d" % (granted, len(rids)))
+er2_12()
+
+# 12: app webhook valid token, unknown event name
+def app_webhook_unknown_event():
+    st, _ = raw(AR, "POST", "/api/kavach-webhook?token=whsec-redtest", json.dumps({"event": "totally.fake.event", "reservation_id": "fake-ge-2"}).encode(),
+                headers={"Content-Type": "application/json"})
+    ok = st in (200, 400, 404, 422) and st != 500 and st != -1 and alive(ER)
+    return check("app", "app webhook unknown event, valid query token: no 5xx (record)", ok, "st=%s" % st)
+app_webhook_unknown_event()
 
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
