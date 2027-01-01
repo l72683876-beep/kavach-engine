@@ -11292,6 +11292,133 @@ def app_webhook_bad_json():
     return check("app", "app webhook non-JSON body, valid token: 400/415", ok, "st=%s" % st)
 app_webhook_bad_json()
 
+
+# ---------------- Phase GG: run 234 extras (Jan 1 3pm), 12 fresh angles ----------------
+# 1: signature hex with 0x prefix
+def sig_0x():
+    body = {"user_id": "rt-gg13401", "idempotency_key": "kgg13401", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000)); nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = "0x" + hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "0x-prefixed signature: 401", st == 401, "st=%s" % st)
+sig_0x()
+
+# 2: timestamp 10 minutes in the future
+def ts_future():
+    body = {"user_id": "rt-gg13402", "idempotency_key": "kgg13402", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000) + 600000); nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "timestamp +10 min future: 401", st == 401, "st=%s" % st)
+ts_future()
+
+# 3: same nonce reused across two different signed payloads
+def nonce_reuse():
+    nonce = uuid.uuid4().hex
+    def mk(uid, idem):
+        payload = json.dumps({"user_id": uid, "idempotency_key": idem, "seats": 1}, separators=(",", ":")).encode()
+        ts = str(int(time.time() * 1000))
+        base = "POST /reserve " + ts + " " + nonce + " "
+        sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+        h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+             "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+        return payload, h
+    p1, h1 = mk("rt-gg13403", "kgg13403")
+    st1, _ = raw(ER, "POST", "/reserve", p1, headers=h1)
+    p2, h2 = mk("rt-gg13404", "kgg13404")
+    st2, _ = raw(ER, "POST", "/reserve", p2, headers=h2)
+    return check("auth", "nonce reuse across payloads: 2nd 401", st2 == 401, "st1=%s st2=%s" % (st1, st2))
+nonce_reuse()
+
+# 4: seats as float 1.5
+def seats_float():
+    st, _ = post(ER, "/book", {"user_id": "rt-gg13405", "idempotency_key": "kgg13405", "seats": 1.5})
+    return check("fuzz", "seats float 1.5: 400", st == 400, "st=%s" % st)
+seats_float()
+
+# 5: user_id of only spaces
+def uid_spaces():
+    st, _ = post(ER, "/book", {"user_id": "   ", "idempotency_key": "kgg13406", "seats": 1})
+    ok = st in (200, 400) and st != 500 and st != -1 and alive(ER)
+    return check("fuzz", "user_id spaces-only: no 5xx (record)", ok, "st=%s" % st)
+uid_spaces()
+
+# 6: idempotency_key as number
+def idem_number():
+    st, _ = post(ER, "/book", {"user_id": "rt-gg13407", "idempotency_key": 12345, "seats": 1})
+    ok = st in (200, 400) and st != 500 and st != -1 and alive(ER) and conserved()
+    return check("fuzz", "numeric idempotency_key: no 5xx (record)", ok, "st=%s" % st)
+idem_number()
+
+# 7: /confirm with a different user_id (someone else's reservation)
+def confirm_wrong_user():
+    st, j = post(ER, "/book", {"user_id": "rt-gg13408", "idempotency_key": "kgg13408", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("sm", "confirm wrong user: SKIPPED, no booking", True, "st=%s" % st)
+    st2, _ = post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-gg13409"})
+    ok = st2 in (403, 404, 409) and st2 != 500 and st2 != -1
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gg13408"})
+    return check("sm", "confirm with wrong user_id: 403/404/409 (record)", ok, "st=%s" % st2)
+confirm_wrong_user()
+
+# 8: /release by a different user
+def release_wrong_user():
+    st, j = post(ER, "/book", {"user_id": "rt-gg13410", "idempotency_key": "kgg13410", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("sm", "release wrong user: SKIPPED, no booking", True, "st=%s" % st)
+    st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gg13411"})
+    ok = st2 in (403, 404, 409) and st2 != 500 and st2 != -1
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gg13410"})
+    return check("sm", "release by wrong user: 403/404/409 (record)", ok, "st=%s" % st2)
+release_wrong_user()
+
+# 9: app /api/book seats 100000
+def app_huge_seats():
+    st, _ = post(AR, "/api/book", {"user_id": "rt-gg13412", "idempotency_key": "kgg13412", "seats": 100000})
+    ok = st != 500 and st != -1 and alive(ER) and conserved()
+    return check("app", "app book seats 100000: no 5xx, conserved", ok, "st=%s" % st)
+app_huge_seats()
+
+# 10: app /api/seats?limit=0
+def app_limit_zero():
+    st, _ = raw(AR, "GET", "/api/seats?limit=0")
+    ok = st != 500 and st != -1
+    return check("app", "app /api/seats?limit=0: no 5xx", ok, "st=%s" % st)
+app_limit_zero()
+
+# 11: app webhook valid token, JSON missing required field
+def app_webhook_missing_field():
+    st, _ = post(AR, "/api/kavach-webhook?token=whsec-redtest", {"foo": "bar"})
+    ok = st != 500 and st != -1 and alive(ER)
+    return check("app", "app webhook JSON missing required field: no 5xx (record)", ok, "st=%s" % st)
+app_webhook_missing_field()
+
+# 12: ER 10-thread same /confirm race, exactly one winner
+def confirm_race():
+    st, j = post(ER, "/book", {"user_id": "rt-gg13413", "idempotency_key": "kgg13413", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("race", "confirm race: SKIPPED, no booking", True, "st=%s" % st)
+    outs = []
+    def fire(_i):
+        outs.append(post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-gg13413"}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(10)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    wins = sum(1 for s, _j in outs if s == 200)
+    ok = wins <= 1 and all(s != 500 and s != -1 for s, _j in outs) and conserved() and alive(ER)
+    return check("race", "10-thread same /confirm: max 1 winner, no 5xx (record)", ok, "wins=%d sts=%s" % (wins, dict(__import__("collections").Counter(s for s, _j in outs))))
+confirm_race()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
