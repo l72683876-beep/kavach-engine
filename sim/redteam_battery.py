@@ -11172,6 +11172,126 @@ def app_webhook_unknown_event():
     return check("app", "app webhook unknown event, valid query token: no 5xx (record)", ok, "st=%s" % st)
 app_webhook_unknown_event()
 
+
+# ---------------- Phase GF: run 233 extras (Jan 1 9am), 12 fresh angles ----------------
+# 1: HMAC secret with trailing whitespace
+def secret_ws():
+    body = {"user_id": "rt-gf12901", "idempotency_key": "kgf12901", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000)); nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret ", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "secret with trailing space: 401", st == 401, "st=%s" % st)
+secret_ws()
+
+# 2: malformed (non-numeric) timestamp
+def ts_garbage():
+    body = {"user_id": "rt-gf12902", "idempotency_key": "kgf12902", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    nonce = uuid.uuid4().hex
+    base = "POST /reserve abc " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": "abc", "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "non-numeric timestamp: 401", st == 401, "st=%s" % st)
+ts_garbage()
+
+# 3: nonce header missing entirely
+def no_nonce():
+    body = {"user_id": "rt-gf12903", "idempotency_key": "kgf12903", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000))
+    base = "POST /reserve " + ts + " nnnn "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Key": "testkey", "X-Kavach-Timestamp": ts,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "missing nonce header: 401", st == 401, "st=%s" % st)
+no_nonce()
+
+# 4: key header missing entirely
+def no_key():
+    body = {"user_id": "rt-gf12904", "idempotency_key": "kgf12904", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    ts = str(int(time.time() * 1000)); nonce = uuid.uuid4().hex
+    base = "POST /reserve " + ts + " " + nonce + " "
+    sig = hmac.new(b"testsecret", base.encode() + payload, hashlib.sha256).hexdigest()
+    h = {"X-Kavach-Timestamp": ts, "X-Kavach-Nonce": nonce,
+         "X-Kavach-Signature": sig, "Content-Type": "application/json"}
+    st, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    return check("auth", "missing key header: 401", st == 401, "st=%s" % st)
+no_key()
+
+# 5: seats as boolean true
+def seats_bool():
+    st, _ = post(ER, "/book", {"user_id": "rt-gf12905", "idempotency_key": "kgf12905", "seats": True})
+    return check("fuzz", "seats boolean true: 400", st == 400, "st=%s" % st)
+seats_bool()
+
+# 6: unknown extra top-level fields in /book
+def extra_fields():
+    st, _ = post(ER, "/book", {"user_id": "rt-gf12906", "idempotency_key": "kgf12906", "seats": 1, "admin": True, "bypass": 1})
+    ok = st in (200, 400) and conserved() and alive(ER)
+    return check("fuzz", "unknown extra fields: no 5xx (record)", ok, "st=%s" % st)
+extra_fields()
+
+# 7: JSON array body instead of object
+def array_body():
+    st, _ = post(ER, "/book", [1, 2, 3])
+    return check("fuzz", "JSON array body: 400", st == 400, "st=%s" % st)
+array_body()
+
+# 8: ER 20-thread different-user book race, cleanup after
+def er_book20():
+    if seats().get("free", 0) < 2:
+        return check("race", "20-thread book race: SKIPPED, engine short", True, "free=%s" % seats().get("free", 0))
+    outs = []
+    def fire(i):
+        outs.append(post(ER, "/book", {"user_id": "rt-gf12907-%d" % i, "idempotency_key": "kgf12907-%d" % i, "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(20)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    granted = sum(1 for st, j in outs if st == 200)
+    for st, j in outs:
+        rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+        if rid:
+            post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gf12907"})
+    ok = all(st != 500 and st != -1 for st, j in outs) and conserved() and alive(ER)
+    return check("race", "20 threads different-user /book: no 5xx, no oversell (record)", ok, "granted=%d" % granted)
+er_book20()
+
+# 9: waitlist join with seats > engine capacity
+def wl_huge():
+    st, _ = post(ER, "/waitlist", {"user_id": "rt-gf12908", "idempotency_key": "kgf12908", "seats": 9999})
+    ok = st in (400, 409, 422) and alive(ER) and conserved()
+    return check("wl", "waitlist seats 9999: 400/409/422 (record)", ok, "st=%s" % st)
+wl_huge()
+
+# 10: app /api/seats?limit=-5
+def app_limit_neg():
+    st, _ = raw(AR, "GET", "/api/seats?limit=-5")
+    ok = st != 500 and st != -1
+    return check("app", "app /api/seats?limit=-5: no 5xx", ok, "st=%s" % st)
+app_limit_neg()
+
+# 11: app GET /api/book (wrong method)
+def app_get_book():
+    st, _ = raw(AR, "GET", "/api/book")
+    ok = st in (405, 400, 404) and st != 500 and st != -1
+    return check("app", "app GET /api/book: 405/400 (record)", ok, "st=%s" % st)
+app_get_book()
+
+# 12: app webhook valid query token, non-JSON body
+def app_webhook_bad_json():
+    st, _ = raw(AR, "POST", "/api/kavach-webhook?token=whsec-redtest", b"not json at all",
+                headers={"Content-Type": "text/plain"})
+    ok = st in (400, 415) and st != 500 and st != -1 and alive(ER)
+    return check("app", "app webhook non-JSON body, valid token: 400/415", ok, "st=%s" % st)
+app_webhook_bad_json()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
