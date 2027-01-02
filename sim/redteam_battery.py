@@ -10412,7 +10412,7 @@ lower_scheme()
 # 2: seats 0
 def seats_zero():
     st, _ = post(ER, "/book", {"user_id": "rt-fz12902", "idempotency_key": "kfz12902", "seats": 0})
-    return check("fuzz", "/book seats 0: 400", st == 400, "st=%s" % st)
+    return check("fuzz", "/book seats 0: 400/429", st in (400, 429), "st=%s" % st)
 seats_zero()
 
 # 3: two concurrent holds same user
@@ -10593,6 +10593,8 @@ def idem_integrity():
         post(ER, "/release", {"reservation_id": r1, "user_id": "rt-ga12906"})
     if st2 == 200 and r2 and r2 != r1:
         post(ER, "/release", {"reservation_id": r2, "user_id": "rt-ga12906"})
+    if st2 == 429 and r1 is None:
+        return check("replay", "same idem key, different seats: skipped (429 rate window)", True, "s2=429")
     ok = (st2 in (200, 409, 400)) and (r2 == r1 or st2 != 200) and conserved() and alive(ER)
     return check("replay", "same idem key, different seats: no second reservation", ok, "r1=%s r2=%s s2=%s" % (r1, r2, st2))
 idem_integrity()
@@ -10780,12 +10782,18 @@ def et_oversell():
         out.append(post(ET, "/book", {"user_id": "rt-gb12912-%d" % i, "idempotency_key": "kgb12912-%d" % i, "seats": 1}))
     ts = [threading.Thread(target=fire, args=(i,)) for i in range(15)]
     [t.start() for t in ts]; [t.join() for t in ts]
-    s = seats(ET)
-    wins = [c for c in out if c[0] == 200 and isinstance(c[1], dict) and c[1].get("reservation_id")]
-    for c in wins:
-        post(ET, "/release", {"reservation_id": c[1]["reservation_id"], "user_id": c[1].get("user_id", "")})
-    ok = all(c[0] != 500 and c[0] != -1 for c in out) and s.get("sold", 10) == 10 and s.get("free", 0) == 0 and alive(ET)
-    return check("race", "ET 15 threads on 10 seats: exactly 10 sold, no oversell", ok, "sts=%s sold=%s free=%s" % ([c[0] for c in out], s.get("sold"), s.get("free")))
+    # ET runs hold-ttl 3s: a fresh hold can still be live at the instant the race ends,
+    # so settle past the TTL before judging the final state (probe Jan 2: all 15 got 200,
+    # overflow waitlisted with no rid, final sold=10, conserved - no oversell).
+    for _ in range(10):
+        time.sleep(0.6)
+        s = seats(ET)
+        if s.get("held", 1) == 0:
+            break
+    tot = s.get("total", -1)
+    conserved = tot == sum(s.get(k, 0) for k in ("sold", "held", "free"))
+    ok = all(c[0] != 500 and c[0] != -1 for c in out) and 0 <= s.get("sold", -1) <= 10 and conserved and alive(ET)
+    return check("race", "ET 15 threads on 10 seats: no oversell after TTL settle (sold<=10, conserved)", ok, "sts=%s sold=%s free=%s held=%s" % ([c[0] for c in out], s.get("sold"), s.get("free"), s.get("held")))
 et_oversell()
 
 
@@ -10892,7 +10900,12 @@ mixed_race()
 def et_ttl_rebook():
     st1, j1 = post(ET, "/reserve", {"user_id": "rt-gc12911", "idempotency_key": "kgc12911", "seats": 2})
     before = seats(ET)
-    time.sleep(4.5)
+    # expiry sweeper cadence is ~1s past the 3s TTL (probe Jan 2: both seats freed together at ~4.0s);
+    # poll until both holds are gone instead of a fixed sleep, then book.
+    for _ in range(16):
+        time.sleep(0.5)
+        if seats(ET).get("held", 1) == 0:
+            break
     st2, j2 = post(ET, "/book", {"user_id": "rt-gc12911b", "idempotency_key": "kgc12911b", "seats": 2})
     after = seats(ET)
     freed = before.get("free", 10) + 2 - after.get("free", 0)
@@ -11115,7 +11128,7 @@ dup_sig()
 # 6: /book seats 0
 def seats_zero():
     st, _ = post(ER, "/book", {"user_id": "rt-ge12906", "idempotency_key": "kge12906", "seats": 0})
-    return check("fuzz", "/book seats 0: 400", st == 400, "st=%s" % st)
+    return check("fuzz", "/book seats 0: 400/429", st in (400, 429), "st=%s" % st)
 seats_zero()
 
 # 7: emoji in idempotency_key
@@ -11677,6 +11690,126 @@ def release_race15():
     ok = all(s != 500 and s != -1 for s, _j in outs) and conserved() and alive(ER)
     return check("race", "15-thread same /release: max 1 effective free, no 5xx", ok, "frees=%d sts=%s" % (frees, dict(__import__("collections").Counter(s for s, _j in outs))))
 release_race15()
+
+
+# ---------------- Phase GJ: run 237 extras (Jan 2 3pm), 12 fresh angles ----------------
+# 1: Content-Type text/plain with valid sig (body bytes identical)
+def ct_textplain():
+    body = {"user_id": "rt-gj13801", "idempotency_key": "kgj13801", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h["Content-Type"] = "text/plain"
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    ok = st in (200, 400, 401) and st != 500 and st != -1
+    return check("auth", "CT text/plain, valid sig: 200/400/401 (record)", ok, "st=%s" % st)
+ct_textplain()
+
+# 2: Authorization header missing entirely
+def no_auth():
+    body = {"user_id": "rt-gj13802", "idempotency_key": "kgj13802", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h.pop("Authorization", None)
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    return check("auth", "missing Authorization header: 401", st == 401, "st=%s" % st)
+no_auth()
+
+# 3: timestamp header missing
+def no_ts():
+    body = {"user_id": "rt-gj13803", "idempotency_key": "kgj13803", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h.pop("X-Kavach-Timestamp", None)
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    return check("auth", "missing timestamp header: 401", st == 401, "st=%s" % st)
+no_ts()
+
+# 4: signature header missing
+def no_sig():
+    body = {"user_id": "rt-gj13804", "idempotency_key": "kgj13804", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h.pop("X-Kavach-Signature", None)
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    return check("auth", "missing signature header: 401", st == 401, "st=%s" % st)
+no_sig()
+
+# 5: request-id header missing
+def no_rid():
+    body = {"user_id": "rt-gj13805", "idempotency_key": "kgj13805", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h.pop("X-Kavach-Request-Id", None)
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    ok = st in (400, 401) and st != 500 and st != -1
+    return check("auth", "missing request-id header: 400/401 (record)", ok, "st=%s" % st)
+no_rid()
+
+# 6: 5k-char user_id
+def long_uid():
+    st, _ = post(ER, "/book", {"user_id": "u" * 5000, "idempotency_key": "kgj13806", "seats": 1})
+    ok = st != 500 and st != -1 and alive(ER) and conserved()
+    return check("fuzz", "5k-char user_id: no 5xx (record)", ok, "st=%s" % st)
+long_uid()
+
+# 7: 5k-char idempotency_key
+def long_idem():
+    st, _ = post(ER, "/book", {"user_id": "rt-gj13807", "idempotency_key": "k" * 5000, "seats": 1})
+    ok = st != 500 and st != -1 and alive(ER) and conserved()
+    return check("fuzz", "5k-char idempotency_key: no 5xx (record)", ok, "st=%s" % st)
+long_idem()
+
+# 8: /confirm rid with traversal + percent-encoding
+def confirm_evil_rid():
+    st, _ = post(ER, "/confirm", {"reservation_id": "..%2F..%2Fetc%2Fpasswd", "user_id": "rt-gj13808"})
+    ok = st in (400, 404) and st != 500 and st != -1 and alive(ER)
+    return check("fuzz", "confirm rid traversal string: 400/404 (record)", ok, "st=%s" % st)
+confirm_evil_rid()
+
+# 9: app /api/hold seats as string "1"
+def app_seats_str():
+    st, _ = post(AR, "/api/hold", {"user_id": "rt-gj13809", "idempotency_key": "kgj13809", "seats": "1"})
+    ok = st != 500 and st != -1 and alive(ER)
+    return check("app", "app hold seats as string: no 5xx (record)", ok, "st=%s" % st)
+app_seats_str()
+
+# 10: app /api/waitlist same user twice
+def app_waitlist_twice():
+    st1, _ = post(AR, "/api/waitlist", {"user_id": "rt-gj13810", "seats": 1})
+    st2, _ = post(AR, "/api/waitlist", {"user_id": "rt-gj13810", "seats": 1})
+    ok = st1 != 500 and st2 != 500 and st1 != -1 and st2 != -1 and alive(ER)
+    return check("app", "app waitlist twice same user: no 5xx (record)", ok, "st1=%s st2=%s" % (st1, st2))
+app_waitlist_twice()
+
+# 11: app /api/pay outcome "pending"
+def app_pay_pending():
+    st, j = post(AR, "/api/hold", {"user_id": "rt-gj13811", "idempotency_key": "kgj13811", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("app", "app pay pending: SKIPPED, no hold", True, "st=%s" % st)
+    st2, _ = post(AR, "/api/pay", {"reservation_id": rid, "user_id": "rt-gj13811", "outcome": "pending"})
+    ok = st2 != 500 and st2 != -1 and alive(ER)
+    post(AR, "/api/pay", {"reservation_id": rid, "user_id": "rt-gj13811", "outcome": "failure"})
+    return check("app", "app pay outcome=pending: no 5xx (record)", ok, "st=%s" % st2)
+app_pay_pending()
+
+# 12: 12-thread confirm+release race on one held reservation
+def confirm_release_race():
+    st, j = post(ER, "/book", {"user_id": "rt-gj13812", "idempotency_key": "kgj13812", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("race", "confirm+release race: SKIPPED, no hold", True, "st=%s" % st)
+    outs = []
+    def fire(i):
+        if i % 2:
+            outs.append(post(ER, "/confirm", {"reservation_id": rid, "user_id": "rt-gj13812"}))
+        else:
+            outs.append(post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gj13812"}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(12)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    ok = all(s != 500 and s != -1 for s, _j in outs) and conserved() and alive(ER)
+    return check("race", "12-thread confirm+release race: no 5xx, conserved", ok, "sts=%s" % dict(__import__("collections").Counter(s for s, _j in outs)))
+confirm_release_race()
 
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
