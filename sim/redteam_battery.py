@@ -11419,6 +11419,142 @@ def confirm_race():
     return check("race", "10-thread same /confirm: max 1 winner, no 5xx (record)", ok, "wins=%d sts=%s" % (wins, dict(__import__("collections").Counter(s for s, _j in outs))))
 confirm_race()
 
+
+# ---------------- Phase GH: run 235 extras (Jan 1 9pm), 12 fresh angles ----------------
+# 1: lowercase "bearer" scheme in Authorization
+def bearer_lower():
+    body = {"user_id": "rt-gh13601", "idempotency_key": "kgh13601", "seats": 1}
+    h = sign(KEY, "POST", "/book", json.dumps(body, separators=(",", ":")).encode())
+    h["Authorization"] = "bearer testkey"
+    st, _ = raw(ER, "POST", "/book", json.dumps(body, separators=(",", ":")).encode(), headers=h)
+    ok = st in (401, 400) and st != 500 and st != -1
+    return check("auth", "lowercase bearer scheme: 401/400", ok, "st=%s" % st)
+bearer_lower()
+
+# 2: duplicate X-Kavach-Request-Id headers
+def dup_reqid():
+    body = {"user_id": "rt-gh13602", "idempotency_key": "kgh13602", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload, rid="req-a, req-b")
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    ok = st in (200, 400, 401) and st != 500 and st != -1 and alive(ER)
+    return check("auth", "comma-joined request-id header: no 5xx (record)", ok, "st=%s" % st)
+dup_reqid()
+
+# 3: timestamp epoch 0
+def ts_epoch0():
+    body = {"user_id": "rt-gh13603", "idempotency_key": "kgh13603", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload, ts="0")
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    return check("auth", "timestamp epoch 0: 401", st == 401, "st=%s" % st)
+ts_epoch0()
+
+# 4: 10k-char nonce
+def huge_rid():
+    body = {"user_id": "rt-gh13604", "idempotency_key": "kgh13604", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload, rid="r" * 10000)
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    ok = st in (401, 400, 413) and st != 500 and st != -1 and alive(ER)
+    return check("auth", "10k-char request-id: 401/400/413 (record)", ok, "st=%s" % st)
+huge_rid()
+
+# 4b: true replay with the engine's scheme: identical request-id + signature sent twice
+def rid_replay():
+    body = {"user_id": "rt-gh13604b", "idempotency_key": "kgh13604b", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload, rid="rt-replay-235")
+    st1, _ = raw(ER, "POST", "/book", payload, headers=h)
+    free_before = seats(ER).get("free")
+    st2, _ = raw(ER, "POST", "/book", payload, headers=h)
+    free_after = seats(ER).get("free")
+    ok = st1 == 200 and st2 in (401, 200) and free_after == free_before and conserved() and alive(ER)
+    return check("auth", "true replay (same rid+sig twice): no 2nd booking", ok, "st1=%s st2=%s free %s->%s" % (st1, st2, free_before, free_after))
+rid_replay()
+
+# 5: /book negative seats
+def seats_neg():
+    st, _ = post(ER, "/book", {"user_id": "rt-gh13605", "idempotency_key": "kgh13605", "seats": -5})
+    return check("fuzz", "seats -5: 400", st == 400, "st=%s" % st)
+seats_neg()
+
+# 6: emoji user_id
+def uid_emoji():
+    st, _ = post(ER, "/book", {"user_id": "rt-gh13606-🔥", "idempotency_key": "kgh13606", "seats": 1})
+    ok = st in (200, 400) and st != 500 and st != -1 and alive(ER) and conserved()
+    return check("fuzz", "emoji user_id: no 5xx (record)", ok, "st=%s" % st)
+uid_emoji()
+
+# 7: Content-Type with charset parameter, valid signature (positive control)
+def ct_charset():
+    body = {"user_id": "rt-gh13607", "idempotency_key": "kgh13607", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h["Content-Type"] = "application/json; charset=utf-8"
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    ok = st in (200, 400) and st != 500 and st != -1
+    return check("auth", "CT with charset, valid sig: 200/400 (record)", ok, "st=%s" % st)
+ct_charset()
+
+# 8: app /api/kavach-webhook GET method
+def app_webhook_get():
+    st, _ = raw(AR, "GET", "/api/kavach-webhook?token=whsec-redtest")
+    ok = st in (405, 400, 404) and st != 500 and st != -1
+    return check("app", "app webhook GET: 405/400 (record)", ok, "st=%s" % st)
+app_webhook_get()
+
+# 9: app POST /api/release nonexistent rid
+def app_release_missing():
+    st, _ = post(AR, "/api/release", {"reservation_id": "nonexistent-gh13609", "user_id": "rt-gh13609"})
+    ok = st != 500 and st != -1 and alive(ER)
+    return check("app", "app release nonexistent rid: no 5xx (record)", ok, "st=%s" % st)
+app_release_missing()
+
+# 10: ER 10-thread mixed /book (same idem) + /release on one reservation
+def mixed_release_race():
+    st, j = post(ER, "/book", {"user_id": "rt-gh13610", "idempotency_key": "kgh13610", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("race", "mixed release race: SKIPPED, no booking", True, "st=%s" % st)
+    outs = []
+    def fire(i):
+        if i % 2 == 0:
+            outs.append(post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gh13610"}))
+        else:
+            outs.append(post(ER, "/book", {"user_id": "rt-gh13610", "idempotency_key": "kgh13610", "seats": 1}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(10)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    ok = all(s != 500 and s != -1 for s, _j in outs) and conserved() and alive(ER)
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gh13610"})
+    return check("race", "10-thread mixed book/release same idem: no 5xx, conserved (record)", ok, "sts=%s" % dict(__import__("collections").Counter(s for s, _j in outs)))
+mixed_release_race()
+
+# 11: ET hold TTL expiry: confirm after 4s must fail, seat freed
+def et_expired_confirm():
+    st, j = post(ET, "/book", {"user_id": "rt-gh13611", "idempotency_key": "kgh13611", "seats": 2})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("ttl", "ET expired confirm: SKIPPED, no booking", True, "st=%s" % st)
+    time.sleep(4.0)  # hold-ttl 3s expiry
+    st2, _ = post(ET, "/confirm", {"reservation_id": rid, "user_id": "rt-gh13611"})
+    s = seats(ET)
+    freed = s.get("free", 0)
+    ok = st2 in (404, 409, 410, 400) and freed >= 1 and alive(ET) and conserved(ET)
+    return check("ttl", "ET confirm after ttl expiry: rejected, seat freed", ok, "s1=%s s2=%s freed=%s" % (st, st2, freed))
+et_expired_confirm()
+
+# 12: 150 rapid GET /seats from one IP: no 5xx, 429s recorded
+def rate_burst():
+    codes = []
+    for _ in range(150):
+        st, _j = raw(ER, "GET", "/seats")
+        codes.append(st)
+    n429 = sum(1 for c in codes if c == 429)
+    ok = all(c != 500 and c != -1 for c in codes) and alive(ER) and conserved()
+    return check("rate", "150 rapid GETs: no 5xx (record, 429s=%d)" % n429, ok, "429s=%d" % n429)
+rate_burst()
+
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
 findings = [r for r in results if r["ok"] and "finding" in r["name"].lower()]
