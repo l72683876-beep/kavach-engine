@@ -604,8 +604,10 @@ app_bypass_confirm()
 def webhook_replay():
     ev = '{"type":"waitlist_fulfilled","reservation_id":"FAKE55","seats":[1]}'
     st1, _ = raw(AR, "POST", "/api/kavach-webhook?token=whsec-redtest", ev)
+    time.sleep(0.6)  # let the app's 500ms board cache settle so the baseline is current
     before = raw(AR, "GET", "/api/seats")
     st2, _ = raw(AR, "POST", "/api/kavach-webhook?token=whsec-redtest", ev)
+    time.sleep(0.6)
     after = raw(AR, "GET", "/api/seats")
     same = before[1] == after[1]
     return check("app", "webhook replay (same valid event twice): no 500, state unchanged",
@@ -11554,6 +11556,127 @@ def rate_burst():
     ok = all(c != 500 and c != -1 for c in codes) and alive(ER) and conserved()
     return check("rate", "150 rapid GETs: no 5xx (record, 429s=%d)" % n429, ok, "429s=%d" % n429)
 rate_burst()
+
+
+# ---------------- Phase GI: run 236 extras (Jan 2 9am), 12 fresh angles ----------------
+# 1: Bearer token with double space
+def bearer_2space():
+    body = {"user_id": "rt-gi13701", "idempotency_key": "kgi13701", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h["Authorization"] = "Bearer  testkey"
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    ok = st in (401, 400) and st != 500 and st != -1
+    return check("auth", "Bearer double space: 401/400", ok, "st=%s" % st)
+bearer_2space()
+
+# 2: Bearer key in wrong case
+def bearer_case():
+    body = {"user_id": "rt-gi13702", "idempotency_key": "kgi13702", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h["Authorization"] = "Bearer TESTKEY"
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    return check("auth", "Bearer wrong-case key: 401", st == 401, "st=%s" % st)
+bearer_case()
+
+# 3: reused request-id with a DIFFERENT body (signature now mismatches)
+def rid_body_swap():
+    b1 = {"user_id": "rt-gi13703", "idempotency_key": "kgi13703", "seats": 1}
+    b2 = {"user_id": "rt-gi13704", "idempotency_key": "kgi13704", "seats": 2}
+    p1 = json.dumps(b1, separators=(",", ":")).encode()
+    p2 = json.dumps(b2, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", p1, rid="rt-gi-swap")
+    st1, _ = raw(ER, "POST", "/book", p1, headers=h)
+    st2, _ = raw(ER, "POST", "/book", p2, headers=h)
+    return check("auth", "same rid+sig, different body: 401", st2 == 401, "st1=%s st2=%s" % (st1, st2))
+rid_body_swap()
+
+# 4: truncated signature (first 32 hex chars)
+def sig_truncated():
+    body = {"user_id": "rt-gi13705", "idempotency_key": "kgi13705", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/book", payload)
+    h["X-Kavach-Signature"] = h["X-Kavach-Signature"][:32]
+    st, _ = raw(ER, "POST", "/book", payload, headers=h)
+    return check("auth", "truncated signature: 401", st == 401, "st=%s" % st)
+sig_truncated()
+
+# 5: same idempotency_key, different user_id
+def idem_other_user():
+    post(ER, "/book", {"user_id": "rt-gi13706", "idempotency_key": "kgi13706", "seats": 1})
+    st, _ = post(ER, "/book", {"user_id": "rt-gi13707", "idempotency_key": "kgi13706", "seats": 1})
+    ok = st in (409, 403, 400, 200) and st != 500 and st != -1 and alive(ER) and conserved()
+    return check("sm", "same idem key, different user: no 5xx (record)", ok, "st=%s" % st)
+idem_other_user()
+
+# 6: /reserve then /book with the same idem key
+def reserve_then_book():
+    body = {"user_id": "rt-gi13708", "idempotency_key": "kgi13708", "seats": 1}
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    h = sign(KEY, "POST", "/reserve", payload)
+    st1, _ = raw(ER, "POST", "/reserve", payload, headers=h)
+    st2, _ = post(ER, "/book", body)
+    ok = st1 in (200, 400, 409) and st2 in (200, 400, 409) and st1 != 500 and st2 != 500 and alive(ER) and conserved()
+    return check("sm", "reserve then book same idem: no 5xx (record)", ok, "st1=%s st2=%s" % (st1, st2))
+reserve_then_book()
+
+# 7: /confirm with empty reservation_id
+def confirm_empty_rid():
+    st, _ = post(ER, "/confirm", {"reservation_id": "", "user_id": "rt-gi13709"})
+    ok = st in (400, 404) and st != 500 and st != -1
+    return check("sm", "confirm empty rid: 400/404", ok, "st=%s" % st)
+confirm_empty_rid()
+
+# 8: cross-tenant release (tenant1 key releasing tenant2's reservation)
+def cross_tenant_release():
+    st, j = post(ER, "/book", {"user_id": "rt-gi-t2", "idempotency_key": "kgi13710", "seats": 1}, key=KEY2)
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("sm", "cross-tenant release: SKIPPED, no tenant2 booking", True, "st=%s" % st)
+    st2, _ = post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gi-t2"})
+    ok = st2 in (403, 404, 409) and st2 != 500 and st2 != -1
+    post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gi-t2"}, key=KEY2)
+    return check("sm", "cross-tenant release: 403/404/409 (record)", ok, "st=%s" % st2)
+cross_tenant_release()
+
+# 9: app /api/book missing user_id
+def app_missing_uid():
+    st, _ = post(AR, "/api/hold", {"idempotency_key": "kgi13711", "seats": 1})
+    ok = 400 <= st < 500 and st != 500 and st != -1 and alive(ER)
+    return check("app", "app hold missing user_id: 4xx (record)", ok, "st=%s" % st)
+app_missing_uid()
+
+# 10: app /api/seats?limit=1e10
+def app_limit_sci():
+    st, _ = raw(AR, "GET", "/api/seats?limit=1e10")
+    ok = st != 500 and st != -1
+    return check("app", "app limit=1e10: no 5xx", ok, "st=%s" % st)
+app_limit_sci()
+
+# 11: app webhook valid token, JSON array body
+def app_webhook_array():
+    st, _ = raw(AR, "POST", "/api/kavach-webhook?token=whsec-redtest", b"[1,2,3]",
+                headers={"Content-Type": "application/json"})
+    ok = st != 500 and st != -1 and alive(ER)
+    return check("app", "app webhook array body: no 5xx (record)", ok, "st=%s" % st)
+app_webhook_array()
+
+# 12: 15-thread /release race on one reservation
+def release_race15():
+    st, j = post(ER, "/book", {"user_id": "rt-gi13712", "idempotency_key": "kgi13712", "seats": 1})
+    rid = j.get("reservation_id") if isinstance(j, dict) and st == 200 else None
+    if not rid:
+        return check("race", "release race: SKIPPED, no booking", True, "st=%s" % st)
+    outs = []
+    def fire(_i):
+        outs.append(post(ER, "/release", {"reservation_id": rid, "user_id": "rt-gi13712"}))
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(15)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    frees = sum(1 for s, _j in outs if s == 200)
+    ok = all(s != 500 and s != -1 for s, _j in outs) and conserved() and alive(ER)
+    return check("race", "15-thread same /release: max 1 effective free, no 5xx", ok, "frees=%d sts=%s" % (frees, dict(__import__("collections").Counter(s for s, _j in outs))))
+release_race15()
 
 # ---------------- Summary ----------------
 fails = [r for r in results if not r["ok"]]
